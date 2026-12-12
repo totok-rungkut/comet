@@ -1,0 +1,109 @@
+<!--
+  ============================================================================
+   CONFIG / HELP - Cheerleader Team SMPN 17 Surabaya
+   File  : Help.html (partial view, di-include oleh Index.html)
+   Versi : 1.0.0
+   Author:  Claude Nittoprima & Gemini Totok
+  ============================================================================
+   Papan Informasi dibaca dari named range opsional 'Info_Tim' (2 kolom: LABEL | ISI),
+   sehingga rekening, jadwal, dan kontak bisa diedit di sheet tanpa deploy ulang.
+
+   CHANGELOG
+   v1.0.0 - Rilis awal: panduan simbol, papan informasi, informasi sistem,
+            daftar peringatan data dari Events.gs.
+  ============================================================================
+-->
+<style>
+  .help-card { background: var(--card); border: 1.5px solid #8fb3c0; border-radius: 16px; padding: 14px 16px; }
+  .help-card h2 { font-family: var(--font-title); font-size: 1.05rem; font-weight: 600; color: var(--primary-deep); margin-bottom: 8px; }
+  .help-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; }
+  .help-list li { display: flex; gap: 10px; align-items: center; }
+  .swatch { width: 28px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+  .info-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #e0edf0; font-size: 0.9rem; }
+  .info-row:last-child { border-bottom: none; }
+  .info-row span:first-child { color: var(--muted); font-weight: 600; }
+  .info-row span:last-child { text-align: right; word-break: break-word; }
+  .warn-item { font-size: 0.84rem; padding: 6px 8px; border-radius: 8px; background: var(--lebih-bg); color: #6b4f00; margin-top: 6px; }
+</style>
+
+<div id="view-help" class="view">
+  <header>
+    <div class="container">
+      <div class="header-row">
+        <h1>CONFIG / HELP</h1>
+        <p class="subtitle">Cheerleader team SMPN 17 Surabaya</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="rows-wrap">
+      <div class="help-card">
+        <h2>Panduan simbol dan warna</h2>
+        <ul class="help-list">
+          <li><span class="swatch g-red"></span> Terkumpul sampai 25% dari target</li>
+          <li><span class="swatch g-orange"></span> Lebih dari 25% sampai 50%</li>
+          <li><span class="swatch g-amber"></span> Lebih dari 50% sampai 75%</li>
+          <li><span class="swatch g-green"></span> Lebih dari 75%</li>
+          <li><span class="badge-full">FULL PAID</span> Semua peserta kegiatan sudah lunas</li>
+          <li>⛔ Kurang bayar &nbsp;•&nbsp; ✅ Lunas &nbsp;•&nbsp; 💰 Lebih bayar</li>
+          <li>⚙️ Diskresi (tagihan disesuaikan, alasan ada di detail) &nbsp;•&nbsp; n.a = belum bergabung</li>
+        </ul>
+      </div>
+
+      <div class="help-card">
+        <h2>Papan informasi tim</h2>
+        <div id="helpInfo"><span style="color:var(--muted);font-size:0.9rem;">Memuat...</span></div>
+      </div>
+
+      <div class="help-card">
+        <h2>Informasi sistem</h2>
+        <div id="helpSystem"><span style="color:var(--muted);font-size:0.9rem;">Memuat...</span></div>
+        <div id="helpWarnings"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+  let helpInfoData = null;
+
+  function helpRender() {
+    if (!helpInfoData) {
+      google.script.run
+        .withSuccessHandler(info => { helpInfoData = info; helpFill(); })
+        .withFailureHandler(() => { document.getElementById('helpSystem').textContent = 'Gagal memuat informasi sistem.'; })
+        .getAppInfo();
+    } else {
+      helpFill();
+    }
+    if (typeof evLoad === 'function') evLoad(false);
+    helpWarnings();
+  }
+
+  function helpFill() {
+    const info = helpInfoData || {};
+    const board = document.getElementById('helpInfo');
+    board.innerHTML = (info.info && info.info.length)
+      ? info.info.map(r => `<div class="info-row"><span>${esc(r.label)}</span><span>${esc(r.value)}</span></div>`).join('')
+      : '<span style="color:var(--muted);font-size:0.9rem;">Belum diisi. Buat named range <b>Info_Tim</b> (2 kolom: LABEL dan ISI) di sheet untuk menampilkan rekening, jadwal, dan kontak.</span>';
+
+    const fc = (typeof dataCache !== 'undefined' && dataCache) ? dataCache.updatedAt : '-';
+    const ev = (typeof evData !== 'undefined' && evData) ? evData.updatedAt : '-';
+    document.getElementById('helpSystem').innerHTML = `
+      <div class="info-row"><span>Versi aplikasi</span><span>${esc(info.version || '-')}</span></div>
+      <div class="info-row"><span>Modul Events</span><span>${esc(info.eventsVersion || '-')}</span></div>
+      <div class="info-row"><span>Lingkungan</span><span>${esc(info.env || '-')}</span></div>
+      <div class="info-row"><span>Data Fee Coach</span><span>${esc(fc)}</span></div>
+      <div class="info-row"><span>Data Events</span><span>${esc(ev)}</span></div>`;
+  }
+
+  function helpWarnings() {
+    const box = document.getElementById('helpWarnings');
+    if (!box) return;
+    const w = (typeof evData !== 'undefined' && evData && evData.warnings) ? evData.warnings : [];
+    box.innerHTML = w.length
+      ? '<div class="sub-heading">Data perlu dicek (' + w.length + ')</div>' + w.map(x => '<div class="warn-item">' + esc(x) + '</div>').join('')
+      : '';
+  }
+</script>

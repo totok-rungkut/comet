@@ -1,0 +1,574 @@
+<!-- ==========================================================================
+     FEE COACH COMET - STYLESHEET (css.html)
+     @version     1.1.3
+     @updated     2026-12-12
+     @description Gaya visual terpisah yang mempertahankan desain legacy
+                  (tipografi Ubuntu, Berkshire Swash, Varela Round, Inter;
+                  palet warna biru #1e3a8a, kurang #f4cccc, lebih #fff2cc,
+                  baris horizontal responsif) ditambah blok catatan diskresi
+                  di dalam modal DETAIL.
+
+     CHANGELOG:
+     - v1.1.3 (2026-12-12): Mempertahankan 100% gaya visual & responsif legacy;
+                           menambahkan gaya blok catatan diskresi (.d-note-box)
+                           dan chip penanda diskresi (.note-badge).
+     - v1.1.2 (2026-12-11): Penyesuaian awal blok catatan diskresi.
+     - v1.0.0 (Legacy)    : Desain asli status pembayaran fee coach COMET.
+     ========================================================================== -->
+<style>
+  :root {
+    --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-short: 'Ubuntu', sans-serif;
+    --font-full: 'Berkshire Swash', cursive;
+    --font-num: 'Varela Round', sans-serif;
+
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --primary: #1e3a8a;
+    --text: #111827;
+    --muted: #4b5563;
+    --line: #d1d5db;
+
+    --kurang-bg: #f4cccc;
+    --kurang-text: #991b1b;
+    --lunas-text: #16a34a;
+    --lebih-bg: #fff2cc;
+    --lebih-text: #15803d;
+    --btn-bg: #cfe2f3;
+    --btn-text: #111827;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-ui);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    padding-bottom: 44px;
+  }
+
+  .container {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 0 16px;
+  }
+
+  header {
+    background: var(--primary);
+    color: #ffffff;
+    padding: 18px 0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  header h1 {
+    font-family: var(--font-ui);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  header p {
+    font-family: var(--font-ui);
+    font-size: 0.84rem;
+    opacity: 0.9;
+    margin-top: 2px;
+  }
+
+  .btn-refresh {
+    font-family: var(--font-ui);
+    background: #ffffff;
+    color: var(--primary);
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  /* Filter & Sorting Panel */
+  .filter-panel {
+    margin-top: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .filter-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .year-select {
+    font-family: var(--font-ui);
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    background: #f9fafb;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .search-input {
+    font-family: var(--font-ui);
+    flex: 1 1 200px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 0.95rem;
+    background: #ffffff;
+    color: var(--text);
+  }
+
+  .controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .group-label {
+    font-family: var(--font-ui);
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+
+  .chip-btn {
+    font-family: var(--font-ui);
+    padding: 8px 13px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #f9fafb;
+    color: var(--text);
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .chip-btn.active {
+    background: var(--primary);
+    color: #ffffff;
+    border-color: var(--primary);
+  }
+
+  /* Daftar Kartu Baris Member */
+  .rows-wrap {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .member-row {
+    background: var(--card);
+    border: 1.5px solid #374151;
+    border-radius: 14px;
+    padding: 14px 18px;
+    display: grid;
+    grid-template-columns: auto minmax(155px, 1.35fr) minmax(135px, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .member-row.row-lebih {
+    background: var(--lebih-bg);
+  }
+
+  .avatar-wrap {
+    width: 78px;
+    height: 78px;
+    border-radius: 50%;
+    border: 3px solid #cbd5e1;
+    background: #e5e7eb;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .avatar-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+  }
+
+  .avatar-placeholder {
+    width: 100%;
+    height: 100%;
+    background: #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+  }
+
+  .avatar-placeholder svg {
+    width: 56px;
+    height: 56px;
+    fill: #ffffff;
+    margin-top: 10px;
+  }
+
+  .name-col {
+    min-width: 0;
+  }
+
+  .nama-singkat {
+    font-family: var(--font-short);
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #111827;
+    line-height: 1.15;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .note-badge {
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #f59e0b;
+    border-radius: 999px;
+    padding: 2px 8px;
+    line-height: 1.2;
+  }
+
+  .nama-lengkap {
+    font-family: var(--font-full);
+    font-size: 0.95rem;
+    color: #1f2937;
+    margin-top: 4px;
+    line-height: 1.25;
+    word-break: break-word;
+  }
+
+  .status-col {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .badge-kurang {
+    background: var(--kurang-bg);
+    color: var(--kurang-text);
+    padding: 10px 16px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-num);
+    font-size: 1.28rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .icon-minus {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #ef4444;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-ui);
+    font-size: 1rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .badge-lunas {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--lunas-text);
+    font-family: var(--font-num);
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .orb-green {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #86efac, #16a34a);
+    box-shadow: 0 1px 3px rgba(22, 163, 74, 0.35);
+    flex-shrink: 0;
+  }
+
+  .badge-lebih {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--lebih-text);
+    font-family: var(--font-num);
+    font-size: 1.28rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .icon-bag {
+    font-size: 1.35rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .action-col {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  .btn-detail {
+    font-family: var(--font-ui);
+    background: var(--btn-bg);
+    color: var(--btn-text);
+    border: 1px solid #9ec5e8;
+    border-radius: 10px;
+    padding: 14px 20px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease;
+  }
+
+  .btn-detail:hover {
+    background: #b8d5ef;
+  }
+
+  .msg-box {
+    margin-top: 16px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 26px 18px;
+    text-align: center;
+    font-family: var(--font-ui);
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  /* Modal Detail Peserta */
+  .modal-bg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.55);
+    z-index: 70;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .modal-bg.open {
+    display: flex;
+  }
+
+  .modal-box {
+    font-family: var(--font-ui);
+    background: var(--card);
+    width: 100%;
+    max-width: 580px;
+    max-height: 88vh;
+    overflow-y: auto;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22);
+  }
+
+  .modal-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .modal-nama-singkat {
+    font-family: var(--font-short);
+    font-size: 1.35rem;
+    font-weight: 700;
+  }
+
+  .modal-nama-lengkap {
+    font-family: var(--font-full);
+    font-size: 1rem;
+    color: var(--muted);
+  }
+
+  .modal-close {
+    font-family: var(--font-ui);
+    background: #f3f4f6;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 7px 13px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Kotak Catatan Diskresi di Modal Detail */
+  .d-note-box {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    border-left: 4px solid #d97706;
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 0.86rem;
+    color: #78350f;
+    white-space: pre-line;
+  }
+
+  .d-note-title {
+    font-weight: 700;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 3px;
+    color: #92400e;
+  }
+
+  .sub-heading {
+    font-family: var(--font-ui);
+    font-size: 0.9rem;
+    font-weight: 700;
+    margin: 14px 0 8px;
+    color: var(--primary);
+  }
+
+  .detail-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .detail-table th,
+  .detail-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    font-size: 0.88rem;
+  }
+
+  .detail-table th {
+    background: #f3f4f6;
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .num-font {
+    font-family: var(--font-num);
+  }
+
+  .num {
+    text-align: right;
+  }
+
+  .center {
+    text-align: center;
+  }
+
+  /* Responsif Mobile */
+  @media (max-width: 640px) {
+    .member-row {
+      grid-template-columns: 64px 1fr auto;
+      grid-template-areas:
+        "avatar name action"
+        "avatar status action";
+      padding: 12px 14px;
+      gap: 8px 12px;
+    }
+
+    .avatar-wrap {
+      grid-area: avatar;
+      width: 64px;
+      height: 64px;
+    }
+
+    .avatar-placeholder svg {
+      width: 46px;
+      height: 46px;
+    }
+
+    .name-col {
+      grid-area: name;
+    }
+
+    .status-col {
+      grid-area: status;
+    }
+
+    .action-col {
+      grid-area: action;
+      align-self: center;
+    }
+
+    .nama-singkat {
+      font-size: 1.28rem;
+    }
+
+    .nama-lengkap {
+      font-size: 0.88rem;
+    }
+
+    .badge-kurang,
+    .badge-lunas,
+    .badge-lebih {
+      font-size: 1.04rem;
+      padding: 7px 11px;
+      gap: 7px;
+    }
+
+    .btn-detail {
+      padding: 12px 13px;
+      font-size: 0.82rem;
+    }
+  }
+</style>

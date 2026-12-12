@@ -1,0 +1,233 @@
+<!--
+  ============================================================================
+   GENERAL EVENTS (Iuran & Kegiatan) - Cheerleader Team SMPN 17 Surabaya
+   File  : Event.html (partial view, di-include oleh Index.html; dinamai Event.html agar tidak konflik dengan Events.gs di GAS)
+   Versi : 1.0.1
+   Author:  Claude Nittoprima & Gemini Totok
+  ============================================================================
+   Berbagi variabel CSS dan fungsi bantu (esc, rpDetail, PLACEHOLDER_SVG) dengan Index.html.
+   Data dari Events.gs: getEventsDashboardData(), dimuat lazy saat tab dibuka.
+
+   CHANGELOG
+   v1.0.0 - Rilis awal: kartu accordion per event, gauge 4 warna, badge FULL PAID,
+            tabel peserta (kurang dulu), modal riwayat setoran per peserta.
+  ============================================================================
+-->
+<style>
+  .ev-card { background: var(--card); border: 1.5px solid #8fb3c0; border-radius: 16px; padding: 14px 16px; }
+  .ev-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; cursor: pointer; }
+  .ev-head:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; border-radius: 8px; }
+  .ev-title { font-family: var(--font-title); font-size: 1.15rem; font-weight: 600; line-height: 1.2; }
+  .ev-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .badge-full {
+    font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; color: var(--lunas-text);
+    background: #dcf3e7; border: 1px solid #9fd8b9; padding: 4px 9px; border-radius: 999px;
+  }
+  .ev-chevron {
+    width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 10px; border: 1px solid var(--line); background: var(--chip-bg); transition: transform 0.2s ease;
+  }
+  .ev-card.open .ev-chevron { transform: rotate(180deg); background: #dcf3e7; border-color: #9fd8b9; }
+  .ev-meta { font-size: 0.86rem; color: var(--muted); margin-top: 6px; }
+  .ev-prog { font-size: 0.9rem; margin-top: 8px; }
+  .ev-prog b { font-family: var(--font-num); }
+  .gauge { height: 8px; background: #dcebef; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .gauge-fill { display: block; height: 100%; border-radius: 999px; }
+  .g-red { background: #e25c5c; } .g-orange { background: #f97316; } .g-amber { background: #eab308; } .g-green { background: #22c55e; }
+  .p-red { color: #dc2626; } .p-orange { color: #ea580c; } .p-amber { color: #b45309; } .p-green { color: #1b8a5a; }
+  .ev-body { margin-top: 12px; overflow-x: auto; }
+  .ev-row { cursor: pointer; }
+  .ev-row:hover { background: #f1f8fa; }
+  .ev-row:focus-visible { outline: 3px solid #ffd166; outline-offset: -3px; }
+  .ev-name { font-family: var(--font-short); font-weight: 700; font-size: 1rem; }
+  .ev-go { display: inline-block; padding: 2px 12px; border-radius: 999px; background: var(--btn-bg); border: 1px solid #9fcbd8; font-weight: 700; }
+  .ev-modal-id { display: flex; gap: 12px; align-items: center; }
+  .ev-modal-id .avatar-wrap { width: 64px; height: 64px; }
+  .ev-modal-id .avatar-placeholder svg { width: 46px; height: 46px; }
+  @media (max-width: 640px) { .ev-title { font-size: 1.02rem; } }
+</style>
+
+<div id="view-events" class="view">
+  <header>
+    <div class="container">
+      <div class="header-row">
+        <h1>IURAN &amp; KEGIATAN</h1>
+        <p class="subtitle">Cheerleader team SMPN 17 Surabaya</p>
+        <div class="header-meta">
+          <span class="rate-chip">Sekali bayar per kegiatan</span>
+          <span class="meta-text" id="evUpdated" style="display:none;"></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="evLoading" class="msg-box">Sedang mengambil data kegiatan...</div>
+    <div id="evError" class="msg-box" style="display:none;background:#fde2e0;color:#9b2c2c;"></div>
+    <section id="evList" class="rows-wrap" style="display:none;"></section>
+  </main>
+
+  <div id="evModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="evNama" onclick="evBackdrop(event)">
+    <div class="modal-box">
+      <button class="modal-close" onclick="evClose()" aria-label="Tutup">❎</button>
+      <div class="modal-scroll">
+        <div class="modal-top">
+          <div class="ev-modal-id">
+            <div class="avatar-wrap" id="evAvatar"></div>
+            <div>
+              <div id="evNama" class="modal-nama-singkat"></div>
+              <div id="evLengkap" class="modal-nama-lengkap"></div>
+              <div id="evEventName" style="font-size:0.86rem;font-weight:600;color:var(--primary-deep);margin-top:4px;"></div>
+            </div>
+          </div>
+        </div>
+        <div id="evSummary" style="font-size:0.9rem;color:#2f4f5c;margin-bottom:6px;"></div>
+        <div id="evBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let evData = null;
+  const evOpenSet = {};
+
+  function evLoad(force) {
+    if (evData && !force) return;
+    document.getElementById('evLoading').style.display = 'block';
+    document.getElementById('evError').style.display = 'none';
+    document.getElementById('evList').style.display = 'none';
+
+    google.script.run
+      .withSuccessHandler(res => { evData = res; evRender(); })
+      .withFailureHandler(err => {
+        document.getElementById('evLoading').style.display = 'none';
+        const box = document.getElementById('evError');
+        box.style.display = 'block';
+        box.textContent = 'Gagal memuat: ' + (err && err.message ? err.message : err);
+      })
+      .getEventsDashboardData();
+  }
+
+  function evPct(n) { return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 1 }); }
+
+  function evRender() {
+    document.getElementById('evLoading').style.display = 'none';
+    const up = document.getElementById('evUpdated');
+    up.textContent = 'Diperbarui: ' + evData.updatedAt + (evData.diskresiCount > 0 ? ' • ⚙️ ' + evData.diskresiCount + ' diskresi' : '');
+    up.style.display = '';
+
+    const list = document.getElementById('evList');
+    list.style.display = 'flex';
+    list.innerHTML = evData.events.length
+      ? evData.events.map(evCardHtml).join('')
+      : '<div class="msg-box">Belum ada kegiatan aktif.</div>';
+
+    if (typeof helpWarnings === 'function') helpWarnings();
+    if (typeof helpFill === 'function' && typeof helpInfoData !== 'undefined' && helpInfoData) helpFill();
+  }
+
+  function evCardHtml(e) {
+    const open = !!evOpenSet[e.kode];
+    const rows = e.participants.map((p, i) => {
+      const st = p.stat === 'KURANG' ? '⛔' : (p.stat === 'LEBIH' ? '💰' : (p.stat === 'BEBAS' ? '➖' : '✅'));
+      return `
+        <tr class="ev-row" data-ev="${esc(e.kode)}" data-i="${i}" tabindex="0" role="button" aria-label="Detail ${esc(p.nama)}">
+          <td><span class="ev-name">${esc(p.nama)}</span>${p.diskresi ? ' <span title="Diskresi">⚙️</span>' : ''}</td>
+          <td class="num num-font">${rpDetail(p.bayar)}</td>
+          <td class="num num-font" style="font-weight:700;color:${p.kurang > 0 ? '#9b2c2c' : '#52707b'};">${p.kurang > 0 ? rpDetail(p.kurang) : '-'}</td>
+          <td class="center">${st}</td>
+          <td class="center"><span class="ev-go">›</span></td>
+        </tr>`;
+    }).join('');
+
+    return `
+      <article class="ev-card${open ? ' open' : ''}" data-kode="${esc(e.kode)}">
+        <div class="ev-head" role="button" tabindex="0" aria-expanded="${open}">
+          <div class="ev-title">${esc(e.nama)}</div>
+          <div class="ev-right">
+            ${e.fullPaid ? '<span class="badge-full">FULL PAID</span>' : ''}
+            <span class="ev-chevron" aria-hidden="true">∨</span>
+          </div>
+        </div>
+        <div class="ev-meta">Peserta: ${e.peserta} orang • Iuran per orang: ${rpFormatted(e.tagihan)}</div>
+        <div class="ev-prog">Terkumpul <b>${rpFormatted(e.terkumpul)}</b> dari target <b>${rpFormatted(e.target)}</b>
+          <b class="p-${e.gauge}">(${evPct(e.persen)}%)</b></div>
+        <div class="gauge" role="img" aria-label="Terkumpul ${evPct(e.persen)} persen">
+          <span class="gauge-fill g-${e.gauge}" style="width:${Math.min(100, e.persen)}%"></span>
+        </div>
+        <div class="ev-body" ${open ? '' : 'hidden'}>
+          <table class="detail-table">
+            <thead><tr><th>Nama peserta</th><th class="num">Bayar</th><th class="num">Kurang</th><th class="center">Status</th><th></th></tr></thead>
+            <tbody>${rows || '<tr><td colspan="5" class="center" style="color:#52707b;">Belum ada peserta terdaftar.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </article>`;
+  }
+
+  function evToggle(card) {
+    const kode = card.getAttribute('data-kode');
+    const open = !card.classList.contains('open');
+    card.classList.toggle('open', open);
+    card.querySelector('.ev-head').setAttribute('aria-expanded', String(open));
+    card.querySelector('.ev-body').hidden = !open;
+    evOpenSet[kode] = open;
+  }
+
+  function evOpen(kode, i) {
+    const e = evData.events.find(x => x.kode === kode);
+    const p = e && e.participants[i];
+    if (!p) return;
+
+    const key = String(p.nama || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    const src = (evData.avatars && evData.avatars[key])
+      || (typeof dataCache !== 'undefined' && dataCache && dataCache.avatars ? dataCache.avatars[key] : '');
+    document.getElementById('evAvatar').innerHTML = src
+      ? `<img src="${src}" alt="${esc(p.nama)}" onerror="this.parentElement.innerHTML = PLACEHOLDER_SVG;" />`
+      : PLACEHOLDER_SVG;
+    document.getElementById('evNama').textContent = p.nama;
+    document.getElementById('evLengkap').textContent = p.namaLengkap;
+    document.getElementById('evEventName').textContent = e.nama;
+
+    const sisa = p.kurang > 0 ? 'Sisa kurang: ' + rpFormatted(p.kurang) : (p.lebih > 0 ? 'Lebih bayar: ' + rpFormatted(p.lebih) : 'Lunas');
+    document.getElementById('evSummary').textContent =
+      'Tagihan: ' + rpFormatted(p.tagihan) + ' • Sudah bayar: ' + rpFormatted(p.bayar) + ' • ' + sisa;
+
+    const note = p.diskresi ? `<div class="diskresi-note show" style="margin-bottom:8px;">⚙️ ${esc(p.diskresi.alasan)}</div>` : '';
+    const tx = p.transactions.length
+      ? p.transactions.map(t => `<tr><td>${esc(t.tanggal)}</td><td class="num num-font"><strong>${rpDetail(t.nominal)}</strong></td><td>${esc(t.keterangan)}</td></tr>`).join('')
+      : '<tr><td colspan="3" class="center" style="color:#52707b;">Belum ada riwayat setoran untuk kegiatan ini.</td></tr>';
+
+    document.getElementById('evBody').innerHTML = `
+      ${note}
+      <div class="sub-heading">Riwayat setoran<span class="rp-hint"> (dalam Rp)</span></div>
+      <table class="detail-table">
+        <thead><tr><th>Tanggal</th><th class="num">Nominal</th><th>Keterangan</th></tr></thead>
+        <tbody>${tx}</tbody>
+      </table>`;
+
+    document.getElementById('evModal').classList.add('open');
+    document.body.classList.add('modal-open');
+  }
+
+  function evClose() {
+    document.getElementById('evModal').classList.remove('open');
+    document.body.classList.remove('modal-open');
+  }
+  function evBackdrop(e) { if (e.target.id === 'evModal') evClose(); }
+
+  document.addEventListener('click', function (e) {
+    const row = e.target.closest('.ev-row');
+    if (row) { evOpen(row.getAttribute('data-ev'), Number(row.getAttribute('data-i'))); return; }
+    const head = e.target.closest('.ev-head');
+    if (head) evToggle(head.closest('.ev-card'));
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const row = e.target.closest('.ev-row');
+    if (row && e.target === row) { e.preventDefault(); evOpen(row.getAttribute('data-ev'), Number(row.getAttribute('data-i'))); return; }
+    const head = e.target.closest('.ev-head');
+    if (head && e.target === head) { e.preventDefault(); evToggle(head.closest('.ev-card')); }
+  });
+</script>
