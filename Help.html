@@ -2,13 +2,14 @@
   ============================================================================
    CONFIG / HELP - Cheerleader Team SMPN 17 Surabaya
    File  : Help.html (partial view, di-include oleh Index.html)
-   Versi : 1.0.0
+   Versi : 1.0.1
    Author:  Claude Nittoprima & Gemini Totok
   ============================================================================
    Papan Informasi dibaca dari named range opsional 'Info_Tim' (2 kolom: LABEL | ISI),
    sehingga rekening, jadwal, dan kontak bisa diedit di sheet tanpa deploy ulang.
 
    CHANGELOG
+   v1.0.1 - Perbaikan tampilan dan penambahan informasi author
    v1.0.0 - Rilis awal: panduan simbol, papan informasi, informasi sistem,
             daftar peringatan data dari Events.gs.
   ============================================================================
@@ -95,7 +96,8 @@
       <div class="info-row"><span>Modul Events</span><span>${esc(info.eventsVersion || '-')}</span></div>
       <div class="info-row"><span>Lingkungan</span><span>${esc(info.env || '-')}</span></div>
       <div class="info-row"><span>Data Fee Coach</span><span>${esc(fc)}</span></div>
-      <div class="info-row"><span>Data Events</span><span>${esc(ev)}</span></div>`;
+      <div class="info-row"><span>Data Events</span><span>${esc(ev)}</span></div>
+      <div class="info-row"><span>Author</span><span>Claude Nitto &amp; Gemini Totok</span></div>`;
   }
 
   function helpWarnings() {
