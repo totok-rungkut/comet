@@ -2,6 +2,8 @@ Rangkuman spesifikasi teknis dan desain visual secara menyeluruh untuk modul **G
 
 ---
 
+> **Status dokumen:** Blueprint historis/prarilis. Untuk arsitektur, aturan data, dan implementasi terkini, gunakan [SSOT.md](SSOT.md). Jika ada perbedaan, SSOT dan kode aktif yang berlaku.
+
 ## 1. Arsitektur File & Pemisahan Modul
 
 Untuk menjaga kebersihan kode dan memudahkan pemeliharaan ke depan (termasuk kesiapan *iframe* untuk deployment statis Cloudflare Pages), aplikasi dipisahkan menjadi modul-modul terstruktur di dalam proyek Google Apps Script:

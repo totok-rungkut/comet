@@ -1,5 +1,7 @@
 # Aturan Pengembangan Google Apps Script (GAS)
 
+> Spesifikasi dan struktur aplikasi terkini dipusatkan di [SSOT.md](SSOT.md). File ini mempertahankan aturan operasional khusus untuk `clasp` dan deployment produksi.
+
 ## Konteks & Spesifikasi Proyek
 - Proyek ini adalah Google Apps Script (terhubung ke Google Sheet) yang dikelola secara lokal menggunakan `clasp` dan `git`.
 - File kode di lokal menggunakan ekstensi `.js` (bawaan `clasp`), yang otomatis dikonversi menjadi `.gs` saat di-push ke server Google. Jangan membuat file `.gs` duplikat di lokal.

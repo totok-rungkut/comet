@@ -331,6 +331,8 @@
     }
 
     .avatar-wrap img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+    .avatar-preview-trigger { cursor: zoom-in; }
+    .avatar-preview-trigger:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
 
     .avatar-placeholder { width: 100%; height: 100%; background: #b9d3da; display: flex; align-items: center; justify-content: center; }
     .avatar-placeholder svg { width: 56px; height: 56px; fill: #ffffff; margin-top: 10px; }
@@ -419,6 +421,11 @@
       background: #ffffff; border: 1px solid var(--line); border-radius: 10px;
       font-size: 1.15rem; line-height: 1; cursor: pointer; box-shadow: 0 2px 6px rgba(18, 48, 59, 0.18);
     }
+
+    .avatar-preview-box { position: relative; width: min(92vw, 420px); padding: 24px; text-align: center; }
+    .avatar-preview-image { display: block; width: min(68vw, 320px); height: min(68vw, 320px); margin: 10px auto 14px; border-radius: 50%; object-fit: cover; border: 5px solid #b6d6de; background: #dcebef; box-shadow: 0 8px 24px rgba(18, 48, 59, 0.18); }
+    .avatar-preview-name { font-family: var(--font-short); font-size: 1.2rem; font-weight: 700; color: var(--text); }
+    .avatar-preview-fullname { font-family: var(--font-full); color: var(--muted); }
 
     .sub-heading { font-size: 0.92rem; font-weight: 700; margin: 14px 0 8px; color: var(--primary-deep); }
 
@@ -535,6 +542,15 @@
         </div>
         <div id="dBody"></div>
         </div>
+      </div>
+    </div>
+
+    <div id="avatarPreviewModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="avatarPreviewName" onclick="closeAvatarPreviewBackdrop(event)">
+      <div class="modal-box avatar-preview-box">
+        <button class="modal-close" onclick="closeAvatarPreview()" aria-label="Tutup pratinjau">×</button>
+        <img id="avatarPreviewImage" class="avatar-preview-image" src="" alt="" />
+        <div id="avatarPreviewName" class="avatar-preview-name"></div>
+        <div id="avatarPreviewFullName" class="avatar-preview-fullname"></div>
       </div>
     </div>
   </div>
@@ -702,9 +718,18 @@
       const namaKey = String(member.namaSingkat || '').trim().replace(/\s+/g, ' ').toUpperCase();
       const src = dataCache && dataCache.avatars ? dataCache.avatars[namaKey] : '';
       if (src) {
-        return `<img src="${src}" alt="${esc(member.namaSingkat)}" onerror="this.parentElement.innerHTML = PLACEHOLDER_SVG;" />`;
+        return `<img src="${src}" alt="${esc(member.namaSingkat)}" onerror="this.parentElement.classList.remove('avatar-preview-trigger'); this.parentElement.removeAttribute('role'); this.parentElement.removeAttribute('tabindex'); this.parentElement.innerHTML = PLACEHOLDER_SVG;" />`;
       }
       return PLACEHOLDER_SVG;
+    }
+
+    function buildAvatarWrap(member) {
+      const namaKey = String(member.namaSingkat || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const hasAvatar = !!(dataCache && dataCache.avatars && dataCache.avatars[namaKey]);
+      const triggerAttrs = hasAvatar
+        ? 'class="avatar-wrap avatar-preview-trigger" role="button" tabindex="0" title="Perbesar foto profil"'
+        : 'class="avatar-wrap"';
+      return `<div ${triggerAttrs}>${buildAvatarHtml(member)}</div>`;
     }
 
     function renderList() {
@@ -754,7 +779,7 @@
         card.setAttribute('role', 'button');
         card.setAttribute('aria-label', 'Lihat detail ' + m.namaSingkat);
         card.innerHTML = `
-          <div class="avatar-wrap">${buildAvatarHtml(m)}</div>
+          ${buildAvatarWrap(m)}
           <div class="name-col">
             <div class="nama-singkat">${esc(m.namaSingkat)}</div>
             <div class="nama-lengkap">${esc(m.namaLengkap)}</div>
@@ -770,6 +795,11 @@
 
     // Event delegation: aman untuk nama dengan karakter khusus
     document.addEventListener('click', function (e) {
+      const avatar = e.target.closest('.avatar-preview-trigger');
+      if (avatar) {
+        openAvatarPreview(avatar.closest('.member-row').dataset.nama);
+        return;
+      }
       const dis = e.target.closest('.dis-badge');
       if (dis) {
         const n = dis.closest('td').querySelector('.diskresi-note');
@@ -783,6 +813,12 @@
 
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      const avatar = e.target.closest('.avatar-preview-trigger');
+      if (avatar && e.target === avatar) {
+        e.preventDefault();
+        openAvatarPreview(avatar.closest('.member-row').dataset.nama);
+        return;
+      }
       const card = e.target.closest('.member-row');
       if (card && e.target === card) {
         e.preventDefault();
@@ -872,6 +908,37 @@
     }
     function closeBackdrop(e) { if (e.target.id === 'detailModal') closeModal(); }
 
+    function openAvatarPreview(namaSingkat) {
+      const member = getCurrentMembers().find(m => m.namaSingkat === namaSingkat);
+      if (!member) return;
+      const key = String(member.namaSingkat || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const src = dataCache && dataCache.avatars ? dataCache.avatars[key] : '';
+      if (!src) return;
+      const image = document.getElementById('avatarPreviewImage');
+      image.src = src;
+      image.alt = 'Foto profil ' + member.namaSingkat;
+      image.onerror = closeAvatarPreview;
+      document.getElementById('avatarPreviewName').textContent = member.namaSingkat;
+      document.getElementById('avatarPreviewFullName').textContent = member.namaLengkap || '';
+      document.getElementById('avatarPreviewModal').classList.add('open');
+      document.body.classList.add('modal-open');
+    }
+
+    function closeAvatarPreview() {
+      const modal = document.getElementById('avatarPreviewModal');
+      if (!modal) return;
+      modal.classList.remove('open');
+      const image = document.getElementById('avatarPreviewImage');
+      image.onerror = null;
+      image.removeAttribute('src');
+      if (!document.getElementById('detailModal').classList.contains('open')) {
+        document.body.classList.remove('modal-open');
+      }
+    }
+    function closeAvatarPreviewBackdrop(e) {
+      if (e.target.id === 'avatarPreviewModal') closeAvatarPreview();
+    }
+
     function esc(s) {
       return String(s === undefined || s === null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -882,6 +949,7 @@
       activeTab = target;
 
       closeModal();
+      closeAvatarPreview();
       if (typeof evClose === 'function') evClose();
 
       const viewMap = { feecoach: 'view-feecoach', events: 'view-events', help: 'view-help' };
@@ -913,6 +981,7 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       closeModal();
+      closeAvatarPreview();
       if (typeof evClose === 'function') evClose();
     });
 
