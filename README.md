@@ -3,7 +3,7 @@
 Web app administrasi iuran & kegiatan **Cheerleader Team SMPN 17 Surabaya** berbasis **Google Apps Script (GAS)** dan **Google Sheets** agar pemantauan pembayaran selalu *up-to-date* tanpa perlu *copy-paste* rekap manual di grup WhatsApp.
 
 - **Kolaborasi:** Gemini Totok & Claude Nittoprima (gSheet: Cakra)
-- **Versi:** Fee Coach `v1.3.0` • General Events `v1.0.2` • Help `v1.0.0`
+- **Versi:** Aplikasi `v1.4.0` • Fee Coach `v1.4.0` • General Events `v1.0.2` • Help `v1.0.1`
 
 ---
 
