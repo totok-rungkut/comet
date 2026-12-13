@@ -36,6 +36,17 @@ function getActiveMembersForAvatar() {
   };
 }
 
+function authorizeAvatarDriveAccess() {
+  const folder = resolveAvatarFolder_();
+  if (!folder) {
+    throw new Error('Folder Drive avatar tidak ditemukan.');
+  }
+
+  const probe = folder.createFile('avatar-drive-auth-probe.txt', '');
+  probe.setTrashed(true);
+  return 'Authorization Drive untuk upload avatar berhasil.';
+}
+
 function uploadMemberAvatar(payload) {
   if (!payload || typeof payload !== 'object') {
     throw new Error('Data unggahan tidak valid.');
