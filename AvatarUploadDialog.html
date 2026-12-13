@@ -1,0 +1,607 @@
+﻿<!DOCTYPE html>
+<!--
+  ============================================================================
+   COMET ADMINISTRATOR — PROFILE PICTURE CAPTURE & UPLOAD PAGE
+   Nama File : AvatarUploadDialog.html (dilayani oleh AvatarUpload.js via ?page=avatar)
+   Version   : 1.0.0
+   Author    : Claudenitto & Totokgemini
+   Purpose   : Halaman mandiri untuk memperbarui foto profil anggota berstatus
+               Active melalui jendela kamera langsung (WebRTC) maupun unggah
+               file dari galeri ponsel, lengkap dengan auto center-crop rasio
+               1:1 dan kompresi otomatis ke ukuran 128x128 px sebelum disimpan
+               ke Google Drive.
+
+   Changelog :
+   v1.0.0 - Rilis awal halaman unggah & capture foto profil 1:1 (128x128 px)
+            dengan dukungan balik kamera depan/belakang dan pratinjau instan.
+  ============================================================================
+-->
+  
+<html lang="id">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Ganti Foto Profil — Comet Cheerleader</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=Ubuntu:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-title: 'Fredoka', 'Inter', sans-serif;
+      --font-short: 'Ubuntu', sans-serif;
+
+      --bg: #eef6f8;
+      --card: #ffffff;
+      --primary: #2b7a9e;
+      --primary-deep: #1f5f7d;
+      --head-from: #3b8fc0;
+      --head-to: #32b3a6;
+      --text: #12303b;
+      --muted: #52707b;
+      --line: #cfe0e6;
+      --btn-bg: #d3ecf2;
+      --ok-bg: #dcf3e7;
+      --ok-text: #1b8a5a;
+      --err-bg: #fde2e0;
+      --err-text: #9b2c2c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-ui);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding-bottom: 32px;
+    }
+
+    header {
+      background: linear-gradient(135deg, var(--head-from), var(--head-to));
+      color: #ffffff;
+      padding: 18px 16px;
+      border-radius: 0 0 24px 24px;
+      box-shadow: 0 6px 18px rgba(43, 122, 158, 0.22);
+      text-align: center;
+    }
+    header h1 {
+      font-family: var(--font-title);
+      font-size: 1.35rem;
+      font-weight: 600;
+    }
+    header p {
+      font-size: 0.88rem;
+      opacity: 0.94;
+      margin-top: 2px;
+    }
+
+    .container { max-width: 480px; margin: 0 auto; padding: 16px; }
+
+    .card {
+      background: var(--card);
+      border: 1.5px solid #8fb3c0;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(43, 122, 158, 0.1);
+    }
+
+    .back-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      background: #ffffff;
+      color: var(--primary-deep);
+      border: 1px solid #9fcbd8;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .spec-pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--muted);
+      background: #e1f0f4;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    select {
+      width: 100%;
+      padding: 11px 34px 11px 12px;
+      border: 1.5px solid #9fcbd8;
+      border-radius: 12px;
+      font-family: var(--font-ui);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      background-color: #f8fcfd;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 3.5h9L6 9.5z' fill='none' stroke='%232b7a9e' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      background-size: 12px;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    /* Area Preview 128x128 */
+    .preview-stage {
+      margin: 18px auto 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .avatar-box {
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      border: 4px solid #9fcbd8;
+      background: #dcebef;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(18, 48, 59, 0.15);
+      position: relative;
+    }
+    .avatar-box img, .avatar-box canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .avatar-placeholder svg {
+      width: 84px;
+      height: 84px;
+      fill: #ffffff;
+      margin-top: 14px;
+    }
+
+    .preview-caption {
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* Jendela Kecil Kamera */
+    .camera-box {
+      display: none;
+      margin-top: 12px;
+      background: #12303b;
+      border-radius: 14px;
+      padding: 12px;
+      text-align: center;
+      color: #ffffff;
+    }
+    .camera-box.open { display: block; }
+
+    .video-square {
+      width: 240px;
+      height: 240px;
+      margin: 0 auto;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 2.5px solid #32b3a6;
+      background: #000000;
+      position: relative;
+    }
+    .video-square video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .video-square.mirror video {
+      transform: scaleX(-1);
+    }
+    .guide-ring {
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(255, 255, 255, 0.65);
+      pointer-events: none;
+    }
+
+    .cam-controls {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Tombol Aksi */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn {
+      font-family: var(--font-ui);
+      border: none;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-cam {
+      background: var(--btn-bg);
+      color: var(--primary-deep);
+      border: 1.5px solid #9fcbd8;
+    }
+    .btn-cam:hover { background: #bfe1ea; }
+
+    .btn-file {
+      background: #f3fafb;
+      color: var(--text);
+      border: 1.5px solid var(--line);
+    }
+    .btn-file:hover { background: #e3f2f6; }
+
+    .btn-snap {
+      background: #22c55e;
+      color: #ffffff;
+      padding: 10px 16px;
+    }
+    .btn-flip {
+      background: rgba(255, 255, 255, 0.18);
+      color: #ffffff;
+      padding: 10px 12px;
+    }
+    .btn-cancel-cam {
+      background: rgba(248, 215, 212, 0.22);
+      color: #ffd6d3;
+      padding: 10px 12px;
+    }
+
+    .btn-save {
+      width: 100%;
+      margin-top: 14px;
+      padding: 13px;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 0.95rem;
+    }
+    .btn-save:hover:not(:disabled) { background: var(--primary-deep); }
+    .btn-save:disabled {
+      background: #a5c0ca;
+      cursor: not-allowed;
+    }
+
+    .status-banner {
+      display: none;
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-align: center;
+    }
+    .status-banner.ok { display: block; background: var(--ok-bg); color: var(--ok-text); }
+    .status-banner.err { display: block; background: var(--err-bg); color: var(--err-text); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>FOTO PROFIL ANGGOTA</h1>
+    <p>Cheerleader Team SMPN 17 Surabaya</p>
+  </header>
+
+  <main class="container">
+    <div class="back-bar">
+      <a class="btn-back" id="backLink" href="<?= ScriptApp.getService().getUrl() ?>">‹ Kembali ke Dashboard</a>
+      <span class="spec-pill">1:1 • 128×128 px</span>
+    </div>
+
+    <div class="card">
+      <div>
+        <label for="memberSelect">1. Pilih Peserta (Status Active)</label>
+        <select id="memberSelect" onchange="onSelectMember()">
+          <option value="">Memuat daftar peserta active...</option>
+        </select>
+      </div>
+
+      <div class="preview-stage">
+        <div class="avatar-box" id="avatarPreview">
+          <div class="avatar-placeholder" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 12c2.761 0 5-2.239 5-5s-2.239-5-5-5-5 2.239-5 5 2.239 5 5 5zm0 2c-4.418 0-8 2.686-8 6v2h16v-2c0-3.314-3.582-6-8-6z"/>
+            </svg>
+          </div>
+        </div>
+        <div class="preview-caption" id="previewCaption">Pilih nama peserta untuk melihat atau mengganti foto</div>
+      </div>
+
+      <!-- Jendela Kecil Kamera -->
+      <div class="camera-box" id="cameraBox">
+        <div class="video-square mirror" id="videoWrap">
+          <video id="camVideo" autoplay playsinline muted></video>
+          <div class="guide-ring"></div>
+        </div>
+        <div class="cam-controls">
+          <button type="button" class="btn btn-flip" onclick="flipCamera()" title="Ganti Kamera">🔄 Balik</button>
+          <button type="button" class="btn btn-snap" onclick="captureFromCamera()">📸 Jepret 128×128</button>
+          <button type="button" class="btn btn-cancel-cam" onclick="stopCamera()">Tutup</button>
+        </div>
+      </div>
+
+      <!-- 2 Tombol Utama: Capture & Upload File -->
+      <div class="action-grid">
+        <button type="button" class="btn btn-cam" onclick="openCamera()">📷 Capture Kamera</button>
+        <button type="button" class="btn btn-file" onclick="document.getElementById('fileInput').click()">🖼️ Upload File</button>
+      </div>
+
+      <!-- Input file mendukung galeri & kamera bawaan HP sebagai fallback -->
+      <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="handleFileSelect(event)" />
+
+      <button type="button" class="btn btn-save" id="btnSave" onclick="submitAvatar()" disabled style="display:none;">
+        Simpan Foto Profil
+      </button>
+
+      <div class="status-banner" id="statusBanner"></div>
+    </div>
+  </main>
+
+  <script>
+    const TARGET_SIZE = 128;
+    let memberList = [];
+    let croppedDataUrl = '';
+    let mediaStream = null;
+    let useFrontCamera = true;
+
+    const PLACEHOLDER_SVG = `
+      <div class="avatar-placeholder" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 12c2.761 0 5-2.239 5-5s-2.239-5-5-5-5 2.239-5 5 2.239 5 5 5zm0 2c-4.418 0-8 2.686-8 6v2h16v-2c0-3.314-3.582-6-8-6z"/>
+        </svg>
+      </div>`;
+
+    // Muat daftar member Active saat halaman dibuka
+    google.script.run
+      .withSuccessHandler(res => {
+        memberList = res.members || [];
+        const sel = document.getElementById('memberSelect');
+        sel.innerHTML = '<option value="">-- Pilih Nama Peserta --</option>' +
+          memberList.map(m => {
+            const label = m.namaLengkap && m.namaLengkap !== m.namaSingkat
+              ? `${m.namaSingkat} — ${m.namaLengkap}`
+              : m.namaSingkat;
+            return `<option value="${esc(m.namaSingkat)}">${esc(label)}</option>`;
+          }).join('');
+      })
+      .withFailureHandler(err => {
+        showBanner('Gagal memuat daftar peserta: ' + (err.message || err), 'err');
+      })
+      .getActiveMembersForAvatar();
+
+    function onSelectMember() {
+      croppedDataUrl = '';
+      updateSaveState();
+      document.getElementById('btnSave').style.display = 'none';
+      clearBanner();
+
+      const nama = document.getElementById('memberSelect').value;
+      const box = document.getElementById('avatarPreview');
+      const cap = document.getElementById('previewCaption');
+
+      if (!nama) {
+        box.innerHTML = PLACEHOLDER_SVG;
+        cap.textContent = 'Pilih nama peserta untuk melihat atau mengganti foto';
+        return;
+      }
+
+      const found = memberList.find(m => m.namaSingkat === nama);
+      if (found && found.avatar) {
+        box.innerHTML = `<img src="${found.avatar}" alt="${esc(nama)}" />`;
+        cap.textContent = 'Foto profil saat ini (' + nama + ')';
+      } else {
+        box.innerHTML = PLACEHOLDER_SVG;
+        cap.textContent = 'Belum ada foto profil untuk ' + nama;
+      }
+    }
+
+    /* ================= KAMERA WEBRTC (JENDELA KECIL) ================= */
+
+    async function openCamera() {
+      clearBanner();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        // Fallback otomatis ke input kamera native HP jika browser membatasi WebRTC di iframe
+        const inp = document.getElementById('fileInput');
+        inp.setAttribute('capture', 'user');
+        inp.click();
+        return;
+      }
+
+      stopCamera();
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: useFrontCamera ? 'user' : 'environment',
+            width: { ideal: 480 },
+            height: { ideal: 480 }
+          },
+          audio: false
+        });
+        const video = document.getElementById('camVideo');
+        video.srcObject = mediaStream;
+        document.getElementById('videoWrap').classList.toggle('mirror', useFrontCamera);
+        document.getElementById('cameraBox').classList.add('open');
+      } catch (e) {
+        // Jika izin kamera ditolak / di dalam iframe tanpa allow="camera", fallback ke file picker kamera HP
+        const inp = document.getElementById('fileInput');
+        inp.setAttribute('capture', 'user');
+        inp.click();
+      }
+    }
+
+    function flipCamera() {
+      useFrontCamera = !useFrontCamera;
+      openCamera();
+    }
+
+    function stopCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById('cameraBox').classList.remove('open');
+    }
+
+    function captureFromCamera() {
+      const video = document.getElementById('camVideo');
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = TARGET_SIZE;
+      canvas.height = TARGET_SIZE;
+      const ctx = canvas.getContext('2d');
+
+      // Center-crop 1:1 dari frame video
+      const side = Math.min(video.videoWidth, video.videoHeight);
+      const sx = (video.videoWidth - side) / 2;
+      const sy = (video.videoHeight - side) / 2;
+
+      if (useFrontCamera) {
+        ctx.translate(TARGET_SIZE, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, TARGET_SIZE, TARGET_SIZE);
+
+      croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      stopCamera();
+      applyCroppedPreview();
+    }
+
+    /* ================= UPLOAD FILE & AUTO CENTER-CROP 128x128 ================= */
+
+    function handleFileSelect(event) {
+      clearBanner();
+      stopCamera();
+      const file = event.target.files && event.target.files[0];
+      event.target.value = ''; // reset agar file yang sama bisa dipilih ulang
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const canvas = document.createElement('canvas');
+          canvas.width = TARGET_SIZE;
+          canvas.height = TARGET_SIZE;
+          const ctx = canvas.getContext('2d');
+
+          // Auto center-crop 1:1 + resize ke 128x128
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, TARGET_SIZE, TARGET_SIZE);
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, TARGET_SIZE, TARGET_SIZE);
+
+          croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          applyCroppedPreview();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyCroppedPreview() {
+      const box = document.getElementById('avatarPreview');
+      box.innerHTML = `<img src="${croppedDataUrl}" alt="Preview 128x128" />`;
+      document.getElementById('previewCaption').textContent = 'Pratinjau siap disimpan (128×128 px • 1:1)';
+      updateSaveState();
+      submitAvatar();
+    }
+
+    function updateSaveState() {
+      const nama = document.getElementById('memberSelect').value;
+      document.getElementById('btnSave').disabled = !(nama && croppedDataUrl);
+    }
+
+    /* ================= KIRIM KE BACKEND GOOGLE DRIVE ================= */
+
+    function submitAvatar() {
+      const nama = document.getElementById('memberSelect').value;
+      if (!nama || !croppedDataUrl) return;
+
+      const btn = document.getElementById('btnSave');
+      btn.style.display = '';
+      btn.disabled = true;
+      btn.textContent = 'Mengunggah ke Drive...';
+      clearBanner();
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.textContent = 'Simpan Foto Profil';
+          showBanner('✅ ' + res.message, 'ok');
+
+          // Perbarui cache lokal dropdown sehingga jika dipilih lagi langsung menampilkan foto baru
+          const item = memberList.find(m => m.namaSingkat === nama);
+          if (item) item.avatar = res.dataUrl;
+          croppedDataUrl = '';
+          btn.style.display = 'none';
+          document.getElementById('previewCaption').textContent = 'Tersimpan sebagai ' + res.fileName;
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Foto Profil';
+          showBanner('❌ Gagal mengunggah: ' + (err.message || err), 'err');
+        })
+        .uploadMemberAvatar({
+          namaSingkat: nama,
+          dataUrl: croppedDataUrl
+        });
+    }
+
+    function showBanner(text, type) {
+      const el = document.getElementById('statusBanner');
+      el.textContent = text;
+      el.className = 'status-banner ' + type;
+    }
+
+    function clearBanner() {
+      const el = document.getElementById('statusBanner');
+      el.className = 'status-banner';
+      el.textContent = '';
+    }
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    window.addEventListener('beforeunload', stopCamera);
+  </script>
+</body>
+</html>

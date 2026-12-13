@@ -84,6 +84,14 @@ const CONFIG = {
 function doGet(e) {
   const params = (e && e.parameter) ? e.parameter : {};
 
+  // Halaman mandiri unggah avatar untuk anggota Active.
+  if (String(params.page || '').trim().toLowerCase() === 'avatar') {
+    return HtmlService.createTemplateFromFile('AvatarUploadDialog').evaluate()
+      .setTitle('Foto Profil Anggota - Comet Cheerleader')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  }
+
   if (String(params.api || '') === '1') {
     const type = String(params.type || 'feecoach').trim().toLowerCase();
     let payload;
