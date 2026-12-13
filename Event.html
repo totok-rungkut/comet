@@ -34,6 +34,7 @@
   .gauge { height: 8px; background: #dcebef; border-radius: 999px; overflow: hidden; margin-top: 6px; }
   .gauge-fill { display: block; height: 100%; border-radius: 999px; }
   .g-red { background: #e25c5c; } .g-orange { background: #f97316; } .g-amber { background: #eab308; } .g-green { background: #22c55e; }
+  .ev-card.full-paid .gauge-fill { background: #444; }
   .p-red { color: #dc2626; } .p-orange { color: #ea580c; } .p-amber { color: #b45309; } .p-green { color: #1b8a5a; }
   .ev-body { margin-top: 12px; overflow-x: auto; }
   .ev-row { cursor: pointer; }
@@ -142,7 +143,7 @@
     }).join('');
 
     return `
-      <article class="ev-card${open ? ' open' : ''}" data-kode="${esc(e.kode)}">
+      <article class="ev-card${open ? ' open' : ''}${e.fullPaid ? ' full-paid' : ''}" data-kode="${esc(e.kode)}">
         <div class="ev-head" role="button" tabindex="0" aria-expanded="${open}">
           <div class="ev-title">${esc(e.nama)}</div>
           <div class="ev-right">

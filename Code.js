@@ -123,6 +123,21 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
+/** Menu input jurnal pada spreadsheet yang terikat ke project ini. */
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Comet Administrator')
+    .addItem('Input Jurnal Transfer', 'showJournalEntryDialog')
+    .addToUi();
+}
+
+function showJournalEntryDialog() {
+  const html = HtmlService.createHtmlOutputFromFile('JournalEntryDialog')
+    .setWidth(760)
+    .setHeight(720);
+  SpreadsheetApp.getUi().showModalDialog(html, 'Input Jurnal Transfer');
+}
+
 function getAppInfo() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const info = [];

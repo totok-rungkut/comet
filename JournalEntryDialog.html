@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    :root { font: 14px Arial, sans-serif; color: #12303b; }
+    body { margin: 0; padding: 18px; background: #eef6f8; }
+    h2 { margin: 0 0 14px; color: #1f5f7d; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-weight: 600; margin-bottom: 5px; }
+    input, select { width: 100%; box-sizing: border-box; min-height: 38px; border: 1px solid #9fcbd8; border-radius: 7px; padding: 8px; background: white; color: inherit; }
+    .field { min-width: 0; }
+    .wide { grid-column: 1 / -1; }
+    .alloc-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 8px; }
+    .alloc { background: white; border: 1px solid #b7d0d8; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+    .alloc-grid { display: grid; grid-template-columns: 1.1fr 1fr 1fr auto; gap: 8px; align-items: end; }
+    .remove { border: 0; background: #fde2e0; color: #9b2c2c; border-radius: 7px; height: 38px; padding: 0 10px; cursor: pointer; }
+    button.primary, button.secondary { border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+    button.primary { background: #2b7a9e; color: white; }
+    button.secondary { background: #d3ecf2; color: #1f5f7d; }
+    .footer { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 10px; }
+    #status { min-height: 20px; color: #52707b; }
+    #status.error { color: #9b2c2c; } #status.success { color: #1b8a5a; }
+    .sum { font-weight: 700; margin-top: 10px; }
+    .hint { color: #52707b; font-size: 12px; margin-top: 5px; }
+    @media (max-width: 650px) { .grid, .alloc-grid { grid-template-columns: 1fr 1fr; } .remove { grid-column: 2; } }
+  </style>
+</head>
+<body>
+  <h2>Input Jurnal Transfer</h2>
+  <div class="grid">
+    <div class="field"><label for="date">Tanggal transfer</label><input id="date" type="date" required></div>
+    <div class="field"><label for="name">Nama anak</label><select id="name" required><option value="">Memuat daftar anggota…</option></select></div>
+    <div class="field"><label for="total">Jumlah transfer (Rp)</label><input id="total" type="number" min="1" step="1" inputmode="numeric" required></div>
+    <div class="field"><label for="reference">Kode / referensi transfer (opsional)</label><input id="reference" type="text" placeholder="Contoh: TRF-1206"></div>
+  </div>
+
+  <div class="alloc-head">
+    <strong>Rincian alokasi</strong>
+    <button class="secondary" type="button" onclick="addAllocation()">+ Tambah alokasi</button>
+  </div>
+  <div id="allocations"></div>
+  <div class="sum" id="sum">Total alokasi: Rp0</div>
+  <div class="hint">Jumlah seluruh alokasi harus sama dengan jumlah transfer. Setiap alokasi akan menjadi satu baris jurnal.</div>
+  <div class="footer">
+    <div id="status" role="status"></div>
+    <button class="primary" id="submit" type="button" onclick="submitEntry()" disabled>Posting jurnal</button>
+  </div>
+
+  <script>
+    let options = { members: [], events: [], months: [] };
+    const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+
+    function setStatus(message, kind) {
+      const el = document.getElementById('status');
+      el.textContent = message || '';
+      el.className = kind || '';
+    }
+
+    function initialize(data) {
+      options = data;
+      const member = document.getElementById('name');
+      member.innerHTML = '<option value="">Pilih nama anak</option>';
+      data.members.forEach(m => {
+        const op = document.createElement('option');
+        op.value = m.name;
+        op.textContent = m.fullName && m.fullName !== m.name ? m.name + ' — ' + m.fullName : m.name;
+        member.appendChild(op);
+      });
+      document.getElementById('submit').disabled = false;
+      addAllocation();
+      setStatus('');
+    }
+
+    function addAllocation() {
+      const box = document.createElement('div');
+      box.className = 'alloc';
+      box.innerHTML = `
+        <div class="alloc-grid">
+          <div class="field"><label>Untuk</label><select class="type" onchange="typeChanged(this)"><option value="FEECOACH">Fee Coach</option><option value="EVENT">Event</option></select></div>
+          <div class="field"><label>Nominal (Rp)</label><input class="amount" type="number" min="1" step="1" inputmode="numeric" oninput="updateSum()" required></div>
+          <div class="field detail"></div>
+          <button class="remove" type="button" onclick="removeAllocation(this)" title="Hapus alokasi">Hapus</button>
+        </div>`;
+      document.getElementById('allocations').appendChild(box);
+      typeChanged(box.querySelector('.type'));
+      updateSum();
+    }
+
+    function typeChanged(select) {
+      const detail = select.closest('.alloc').querySelector('.detail');
+      detail.innerHTML = '';
+      const label = document.createElement('label');
+      const input = document.createElement('select');
+      input.className = select.value === 'EVENT' ? 'event-code' : 'month';
+      if (select.value === 'EVENT') {
+        label.textContent = 'Kode event';
+        input.innerHTML = '<option value="">Pilih event aktif</option>';
+        options.events.forEach(ev => {
+          const op = document.createElement('option'); op.value = ev.code; op.textContent = ev.code + ' — ' + ev.name; input.appendChild(op);
+        });
+      } else {
+        label.textContent = 'Bulan';
+        input.innerHTML = '<option value="">Pilih bulan</option>';
+        options.months.forEach(m => { const op = document.createElement('option'); op.value = m; op.textContent = m; input.appendChild(op); });
+      }
+      detail.append(label, input);
+    }
+
+    function removeAllocation(button) {
+      const all = document.querySelectorAll('.alloc');
+      if (all.length <= 1) { setStatus('Minimal harus ada satu alokasi.', 'error'); return; }
+      button.closest('.alloc').remove();
+      updateSum();
+    }
+
+    function updateSum() {
+      const sum = Array.from(document.querySelectorAll('.amount')).reduce((v, el) => v + (Number(el.value) || 0), 0);
+      document.getElementById('sum').textContent = 'Total alokasi: ' + money(sum);
+      const total = Number(document.getElementById('total').value) || 0;
+      document.getElementById('sum').style.color = sum === total ? '#1b8a5a' : '#9b2c2c';
+    }
+
+    function submitEntry() {
+      setStatus('');
+      const total = Number(document.getElementById('total').value);
+      const allocations = Array.from(document.querySelectorAll('.alloc')).map(box => ({
+        type: box.querySelector('.type').value,
+        amount: Number(box.querySelector('.amount').value),
+        month: box.querySelector('.month')?.value || '',
+        eventCode: box.querySelector('.event-code')?.value || ''
+      }));
+      const sum = allocations.reduce((v, a) => v + a.amount, 0);
+      if (!document.getElementById('date').value || !document.getElementById('name').value || !total) {
+        setStatus('Lengkapi tanggal, nama anak, dan jumlah transfer.', 'error'); return;
+      }
+      if (sum !== total) { setStatus('Total alokasi harus sama dengan jumlah transfer.', 'error'); return; }
+      if (allocations.some(a => !a.amount || (a.type === 'FEECOACH' && !a.month) || (a.type === 'EVENT' && !a.eventCode))) {
+        setStatus('Lengkapi nominal dan rincian setiap alokasi.', 'error'); return;
+      }
+
+      const button = document.getElementById('submit');
+      button.disabled = true; button.textContent = 'Memposting…';
+      google.script.run
+        .withSuccessHandler(res => {
+          setStatus(res.message + ' (' + res.rows + ' baris)', 'success');
+          document.getElementById('date').value = '';
+          document.getElementById('total').value = '';
+          document.getElementById('reference').value = '';
+          document.getElementById('allocations').innerHTML = '';
+          addAllocation(); updateSum();
+          button.disabled = false; button.textContent = 'Posting jurnal';
+        })
+        .withFailureHandler(err => {
+          setStatus(err && err.message ? err.message : String(err), 'error');
+          button.disabled = false; button.textContent = 'Posting jurnal';
+        })
+        .submitJournalEntry({
+          date: document.getElementById('date').value,
+          name: document.getElementById('name').value,
+          total: total,
+          reference: document.getElementById('reference').value,
+          allocations: allocations
+        });
+    }
+
+    document.getElementById('total').addEventListener('input', updateSum);
+    google.script.run
+      .withSuccessHandler(initialize)
+      .withFailureHandler(err => setStatus(err && err.message ? err.message : String(err), 'error'))
+      .getJournalEntryOptions();
+  </script>
+</body>
+</html>
