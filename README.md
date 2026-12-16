@@ -11,7 +11,7 @@ Baca **[SSOT.md](SSOT.md)** untuk arsitektur aktual, daftar modul, sumber data, 
 - Fee Coach — `Index.html` + `Code.js`
 - General Events — `Event.html` + `Events.js`
 - Config/Help — `Help.html`
-- Input jurnal — `JournalEntryDialog.html` + `JournalEntry.js`
+- Input jurnal — dari tab Config/Help web app dengan kredensial; dialog spreadsheet tetap tersedia sebagai alternatif (`Help.html`, `JournalEntry.js`, `JournalEntryDialog.html`)
 - Upload avatar — `AvatarUploadDialog.html` + `AvatarUpload.js`
 
 Web app: `/exec`; halaman awal dapat dipilih dengan `?page=events`, `?page=help`, atau `?page=avatar`. Endpoint baca JSON: `?api=1&type=feecoach|events|info|all`.

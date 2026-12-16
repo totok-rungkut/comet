@@ -1,4 +1,18 @@
 <!DOCTYPE html>
+<!--
+  ============================================================================
+   INPUT JURNAL TRANSFER - Cheerleader Team SMPN 17 Surabaya
+   File  : JournalEntryDialog.html (dialog input dari menu spreadsheet)
+   Versi : 1.1.0
+   Author: Claude Nittoprima & Gemini Totok
+  ============================================================================
+   CHANGELOG
+   v1.1.0 - Memerlukan kredensial jurnal sebelum membuka form dan token sesi
+            untuk setiap posting.
+   v1.0.0 - Form transfer dengan alokasi ke beberapa bulan Fee Coach dan/atau
+            kode event; total alokasi harus sama dengan jumlah transfer.
+  ============================================================================
+-->
 <html>
 <head>
   <base target="_top">
@@ -24,10 +38,30 @@
     #status.error { color: #9b2c2c; } #status.success { color: #1b8a5a; }
     .sum { font-weight: 700; margin-top: 10px; }
     .hint { color: #52707b; font-size: 12px; margin-top: 5px; }
+    .auth-panel { max-width: 380px; margin: 0 auto; }
+    .auth-panel .field { margin-bottom: 12px; }
+    [hidden] { display: none !important; }
     @media (max-width: 650px) { .grid, .alloc-grid { grid-template-columns: 1fr 1fr; } .remove { grid-column: 2; } }
   </style>
 </head>
 <body>
+  <div id="authPanel" class="auth-panel">
+    <h2>Akses Input Jurnal</h2>
+    <form onsubmit="authenticateJournal(event)" autocomplete="off">
+      <div class="field">
+        <label for="authUser">User</label>
+        <input id="authUser" type="text" required autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="authPassword">Password</label>
+        <input id="authPassword" type="password" required autocomplete="current-password">
+      </div>
+      <div id="authStatus" role="status" aria-live="polite"></div>
+      <button class="primary" id="authSubmit" type="submit">Masuk</button>
+    </form>
+  </div>
+
+  <div id="entryPanel" hidden>
   <h2>Input Jurnal Transfer</h2>
   <div class="grid">
     <div class="field"><label for="date">Tanggal transfer</label><input id="date" type="date" required></div>
@@ -47,9 +81,11 @@
     <div id="status" role="status"></div>
     <button class="primary" id="submit" type="button" onclick="submitEntry()" disabled>Posting jurnal</button>
   </div>
+  </div>
 
   <script>
     let options = { members: [], events: [], months: [] };
+    let sessionToken = '';
     const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
 
     function setStatus(message, kind) {
@@ -60,6 +96,7 @@
 
     function initialize(data) {
       options = data;
+      document.getElementById('total').addEventListener('input', updateSum);
       const member = document.getElementById('name');
       member.innerHTML = '<option value="">Pilih nama anak</option>';
       data.members.forEach(m => {
@@ -71,6 +108,31 @@
       document.getElementById('submit').disabled = false;
       addAllocation();
       setStatus('');
+    }
+
+    function authenticateJournal(event) {
+      event.preventDefault();
+      const button = document.getElementById('authSubmit');
+      const status = document.getElementById('authStatus');
+      button.disabled = true;
+      status.textContent = 'Memeriksa kredensial...';
+
+      google.script.run
+        .withSuccessHandler(result => {
+          sessionToken = result.token;
+          initialize(result.options);
+          document.getElementById('authPassword').value = '';
+          document.getElementById('authPanel').hidden = true;
+          document.getElementById('entryPanel').hidden = false;
+        })
+        .withFailureHandler(error => {
+          status.textContent = error && error.message ? error.message : String(error);
+          button.disabled = false;
+        })
+        .verifyJournalCredential(
+          document.getElementById('authUser').value.trim(),
+          document.getElementById('authPassword').value
+        );
     }
 
     function addAllocation() {
@@ -157,6 +219,7 @@
           button.disabled = false; button.textContent = 'Posting jurnal';
         })
         .submitJournalEntry({
+          sessionToken: sessionToken,
           date: document.getElementById('date').value,
           name: document.getElementById('name').value,
           total: total,
@@ -165,11 +228,9 @@
         });
     }
 
-    document.getElementById('total').addEventListener('input', updateSum);
-    google.script.run
-      .withSuccessHandler(initialize)
-      .withFailureHandler(err => setStatus(err && err.message ? err.message : String(err), 'error'))
-      .getJournalEntryOptions();
+    window.addEventListener('beforeunload', function () {
+      if (sessionToken) google.script.run.closeJournalSession(sessionToken);
+    });
   </script>
 </body>
 </html>

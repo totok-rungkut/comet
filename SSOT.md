@@ -4,9 +4,9 @@ Dokumen ini adalah acuan kanonis untuk **perilaku aplikasi yang saat ini diterap
 
 ## 1. Tujuan dan cakupan
 
-Comet Administrator adalah aplikasi Google Apps Script yang membaca Google Sheets untuk menampilkan administrasi iuran tim Cheerleader SMPN 17 Surabaya. Aplikasi mencakup Fee Coach, General Events, Config/Help, pencatatan alokasi transfer dari spreadsheet, dan pengunggahan avatar anggota.
+Comet Administrator adalah aplikasi Google Apps Script yang membaca Google Sheets untuk menampilkan administrasi iuran tim Cheerleader SMPN 17 Surabaya. Aplikasi mencakup Fee Coach, General Events, Config/Help, pencatatan alokasi transfer dari web app dan dialog spreadsheet, serta pengunggahan avatar anggota.
 
-Tidak ada login aplikasi. Web app diatur untuk dapat diakses siapa pun secara anonim dan berjalan sebagai akun yang melakukan deployment. Karena itu, data yang dibaca dan fungsi server yang dipanggil dari halaman publik harus dianggap dapat diakses publik; perubahan lewat fungsi server memakai izin akun deploy.
+Tidak ada login umum untuk membuka dashboard. Web app diatur untuk dapat diakses siapa pun secara anonim dan berjalan sebagai akun yang melakukan deployment. Fitur posting jurnal memiliki autentikasi tersendiri: hanya pengguna dengan kredensial pada named range `rng_credential` yang dapat memperoleh token sesi untuk mengirim jurnal. Fungsi server lain yang dipanggil dari halaman publik tetap harus dianggap dapat diakses publik; mutasi jurnal memakai izin akun deploy dan memvalidasi token sesi di server.
 
 ## 2. Source dan struktur modul
 
@@ -18,8 +18,8 @@ Tidak ada login aplikasi. Web app diatur untuk dapat diakses siapa pun secara an
 | `AvatarUpload.js` | Daftar peserta Active, otorisasi awal Drive, validasi gambar, penggantian file avatar di Drive. |
 | `Index.html` | Shell aplikasi, UI Fee Coach, navigasi bawah, modal detail, refresh, dan pemuatan lazy tab. |
 | `Event.html` | Partial UI General Events; di-include oleh `Index.html`. |
-| `Help.html` | Partial Config/Help; papan informasi, panduan status, informasi sistem, warnings, dan akses avatar. |
-| `JournalEntryDialog.html` | Form input transfer dan beberapa alokasi. Dibuka dari menu spreadsheet. |
+| `Help.html` | Partial Config/Help; papan informasi, panduan status, informasi sistem, warnings, akses avatar, dan form jurnal web app. |
+| `JournalEntryDialog.html` | Form input transfer dan beberapa alokasi dengan verifikasi kredensial; dibuka dari menu spreadsheet. |
 | `AvatarUploadDialog.html` | Halaman mandiri `?page=avatar`, kamera/file picker, center-crop dan kompresi JPEG 128 x 128. |
 | `appsscript.json` | Runtime V8, timezone `Asia/Bangkok`, OAuth scopes, konfigurasi web app anonim. |
 | `.clasp.json`, `.claspignore`, `.gitignore` | Sinkronisasi clasp, filter file push, dan file lokal yang diabaikan. |
@@ -83,6 +83,10 @@ Named range dicari tanpa membedakan kapitalisasi. Pembaca tabel mencari baris he
 
 Named range opsional `Info_Tim` berisi dua kolom `LABEL | ISI`. Isinya ditampilkan di Config/Help tanpa perubahan kode.
 
+### Kredensial input jurnal
+
+Named range `rng_credential` pada sheet `Helper` berisi baris header `USER | PASSWORD` dan satu baris untuk tiap pengguna yang diizinkan. Kredensial diverifikasi server sebelum token sesi dibuat; password tidak dikirim kembali ke browser. Lindungi sheet/range tersebut dari akses dan pengeditan yang tidak berwenang.
+
 ## 5. Aturan bisnis dan UI
 
 ### Fee Coach
@@ -103,7 +107,9 @@ Tema soft blue-teal dengan variabel warna di `Index.html`; font utama Inter/Fred
 
 ## 6. Pencatatan transfer
 
-Menu spreadsheet **Comet Administrator -> Input Jurnal Transfer** membuka `JournalEntryDialog.html`.
+Input jurnal tersedia dari ikon gear pada kartu **Informasi sistem** di tab Config/Help web app. Pengguna memasukkan kredensial, lalu mengisi transfer dan satu atau lebih alokasi Fee Coach/Events dalam sesi tersebut; menutup modal mengakhiri sesi. Token disimpan pada Script Cache dengan TTL 30 menit dan diperpanjang saat posting. Backend mewajibkan token valid untuk setiap panggilan posting, terlepas dari asal UI.
+
+Dialog spreadsheet **Comet Administrator -> Input Jurnal Transfer** tetap tersedia sebagai jalur alternatif dan memakai autentikasi/token yang sama. Pengguna tidak perlu membuka UI spreadsheet untuk entry dari web app.
 
 - Form mengambil pilihan anggota dan kegiatan aktif dari backend. Tiap transfer dapat dialokasikan ke satu atau lebih bulan Fee Coach/kode Events.
 - Server memvalidasi tanggal kalender, anggota, kegiatan aktif, bulan, nominal bulat positif, dan jumlah alokasi harus tepat sama dengan total transfer.
@@ -135,7 +141,7 @@ Endpoint `?api=1` mendukung `type=feecoach`, `events`, `info`, dan `all`. Upload
 
 ## 9. Konfigurasi, versi, dan perilaku deployment
 
-Nilai versi dari source yang dibaca saat dokumen ini dibuat: aplikasi/Fee Coach `1.4.0` (`APP_VERSION`), Events `1.0.2` (`EVENTS_VERSION`), Help `1.0.1`, Avatar upload `1.0.0`. Versi Events UI di komentar HTML dapat tertinggal; konstanta backend dan perilaku kode adalah rujukan implementasi.
+Nilai versi source saat ini: aplikasi/Fee Coach `1.4.1` (`APP_VERSION`), Journal Entry `1.4.1`, Help `1.2.0`, Events `1.0.2` (`EVENTS_VERSION`), Avatar upload `1.0.0`. Versi Events UI di komentar HTML dapat tertinggal; konstanta backend dan perilaku kode adalah rujukan implementasi.
 
 `appsscript.json`: runtime V8, timezone `Asia/Bangkok`, scopes Drive, Spreadsheet current-only, dan container UI. `.claspignore` mengirim `.js`, `.gs`, `.html`, dan manifest. File lokal GAS menggunakan `.js`; jangan membuat duplikat `.gs`.
 

@@ -2,14 +2,17 @@
   ============================================================================
    CONFIG / HELP - Cheerleader Team SMPN 17 Surabaya
    File  : Help.html (partial view, di-include oleh Index.html)
-   Versi : 1.0.1
-   Author:  Claude Nittoprima & Gemini Totok
+   Versi : 1.2.0
+   Author: Claude Nittoprima & Gemini Totok
   ============================================================================
    Papan Informasi dibaca dari named range opsional 'Info_Tim' (2 kolom: LABEL | ISI),
    sehingga rekening, jadwal, dan kontak bisa diedit di sheet tanpa deploy ulang.
 
    CHANGELOG
-   v1.0.1 - Perbaikan tampilan dan penambahan informasi author
+   v1.2.0 - Menambahkan akses input jurnal transfer dari ikon gear, verifikasi
+            kredensial, sesi input selama modal terbuka, dan alokasi ke Fee Coach
+            maupun Events.
+   v1.0.1 - Perbaikan tampilan dan penambahan informasi author.
    v1.0.0 - Rilis awal: panduan simbol, papan informasi, informasi sistem,
             daftar peringatan data dari Events.gs.
   ============================================================================
@@ -20,7 +23,9 @@
   .config-select { min-width:170px; max-width:62%; padding:9px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--text); font:inherit; }
   .config-note { margin-top:8px; color:var(--muted); font-size:.8rem; }
   .help-card { background: var(--card); border: 1.5px solid #8fb3c0; border-radius: 16px; padding: 14px 16px; }
+  .help-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .help-card h2 { font-family: var(--font-title); font-size: 1.05rem; font-weight: 600; color: var(--primary-deep); margin-bottom: 8px; }
+  .help-card-head h2 { margin-bottom: 0; }
   .help-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; }
   .help-list li { display: flex; gap: 10px; align-items: center; }
   .swatch { width: 28px; height: 8px; border-radius: 999px; flex-shrink: 0; }
@@ -29,6 +34,64 @@
   .info-row span:first-child { color: var(--muted); font-weight: 600; }
   .info-row span:last-child { text-align: right; word-break: break-word; }
   .warn-item { font-size: 0.84rem; padding: 6px 8px; border-radius: 8px; background: var(--lebih-bg); color: #6b4f00; margin-top: 6px; }
+
+  /* Tombol ikon gear 16px */
+  .btn-gear-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--chip-bg);
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  .btn-gear-trigger:hover {
+    background: var(--btn-bg);
+    color: var(--primary-deep);
+    border-color: var(--primary);
+  }
+  .btn-gear-trigger svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+
+  /* Gaya form modal kredensial & entry jurnal */
+  .jrn-field { margin-bottom: 10px; min-width: 0; }
+  .jrn-field label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  .jrn-field input, .jrn-field select {
+    width: 100%; min-height: 38px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: var(--card); color: var(--text); font: inherit; font-size: 0.9rem;
+  }
+  .jrn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .jrn-alloc-head { display: flex; justify-content: space-between; align-items: center; margin: 12px 0 8px; }
+  .jrn-alloc {
+    background: var(--chip-bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px; margin-bottom: 8px;
+  }
+  .jrn-alloc-grid { display: grid; grid-template-columns: 1.05fr 1fr 1.1fr auto; gap: 8px; align-items: end; }
+  .jrn-btn-primary, .jrn-btn-secondary, .jrn-btn-remove {
+    border: 0; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer;
+  }
+  .jrn-btn-primary { background: var(--primary); color: #ffffff; padding: 10px 16px; font-size: 0.9rem; }
+  .jrn-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+  .jrn-btn-secondary { background: var(--btn-bg); color: var(--btn-text); padding: 7px 12px; font-size: 0.82rem; border: 1px solid var(--line); }
+  .jrn-btn-remove { background: var(--kurang-bg); color: var(--kurang-text); height: 38px; padding: 0 10px; font-size: 0.82rem; }
+  .jrn-sum { font-family: var(--font-num); font-weight: 700; font-size: 0.95rem; margin-top: 8px; }
+  .jrn-hint { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+  .jrn-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .jrn-status { font-size: 0.84rem; font-weight: 600; min-height: 20px; }
+  .jrn-status.err { color: var(--kurang-text); }
+  .jrn-status.ok { color: var(--lunas-text); }
+  @media (max-width: 640px) {
+    .jrn-grid, .jrn-alloc-grid { grid-template-columns: 1fr 1fr; }
+    .jrn-btn-remove { grid-column: 2; }
+  }
 </style>
 
 <div id="view-help" class="view">
@@ -50,6 +113,7 @@
         <div class="config-control"><label for="modeSelect">Mode warna</label><select id="modeSelect" class="config-select" onchange="setAppearance('mode', this.value)"><option value="light">Terang</option><option value="dark">Gelap</option></select></div>
         <p class="config-note">Pilihan tema dan mode disimpan di perangkat ini.</p>
       </div>
+
       <div class="help-card">
         <h2>Papan informasi tim</h2>
         <div id="helpInfo"><span style="color:var(--muted);font-size:0.9rem;">Memuat...</span></div>
@@ -63,14 +127,21 @@
           <li><span class="swatch g-amber"></span> Lebih dari 50% sampai 75%</li>
           <li><span class="swatch g-green"></span> Lebih dari 75%</li>
           <li><span class="badge-full">FULL PAID</span> Semua peserta kegiatan sudah lunas</li>
-          <li>⛔ Kurang bayar &nbsp;•&nbsp; ✅ Lunas &nbsp;•&nbsp; 💰 Lebih bayar</li>
-          <li>⚙️ Diskresi (tagihan disesuaikan, alasan ada di detail) &nbsp;•&nbsp; n.a = belum bergabung</li>
+          <li>⛔ Kurang bayar  •  ✅ Lunas  •  💰 Lebih bayar</li>
+          <li>⚙️ Diskresi (tagihan disesuaikan, alasan ada di detail)  •  n.a = belum bergabung</li>
         </ul>
       </div>
-      
 
       <div class="help-card">
-        <h2>Informasi sistem</h2>
+        <div class="help-card-head">
+          <h2>Informasi sistem</h2>
+          <button type="button" class="btn-gear-trigger" onclick="openJournalAuthModal()" title="Input Jurnal Transfer" aria-label="Input Jurnal Transfer">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
         <div id="helpSystem"><span style="color:var(--muted);font-size:0.9rem;">Memuat...</span></div>
         <div id="helpWarnings"></div>
       </div>
@@ -79,10 +150,76 @@
       Anda bisa mengganti profile picture dengan <a href="https://script.google.com/macros/s/AKfycbyEtpIMjf69Gg--VEarX_8A4y2Qf6SYeT4n7zHmO2oSX7FHtMSiiez9VScXE01Suh4jyQ/exec?page=avatar" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;">klik disini</a>
     </p>
   </main>
+
+  <!-- Modal 1: Verifikasi Kredensial Admin Jurnal -->
+  <div id="jrnAuthModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="jrnAuthTitle" onclick="if(event.target.id==='jrnAuthModal') closeJournalAuthModal()">
+    <div class="modal-box" style="max-width:380px;">
+      <button type="button" class="modal-close" onclick="closeJournalAuthModal()" aria-label="Tutup">❎</button>
+      <div class="modal-scroll">
+        <div class="modal-top">
+          <div>
+            <div id="jrnAuthTitle" class="modal-nama-singkat">Akses Input Jurnal</div>
+            <div style="font-size:0.84rem;color:var(--muted);margin-top:2px;">Masukkan kredensial untuk membuka sesi</div>
+          </div>
+        </div>
+        <form onsubmit="submitJournalAuth(event)" autocomplete="off">
+          <div class="jrn-field">
+            <label for="jrnAuthUser">User</label>
+            <input id="jrnAuthUser" type="text" required autocomplete="off" />
+          </div>
+          <div class="jrn-field">
+            <label for="jrnAuthPass">Password</label>
+            <input id="jrnAuthPass" type="password" required autocomplete="new-password" />
+          </div>
+          <div id="jrnAuthStatus" class="jrn-status" role="status"></div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+            <button type="submit" id="jrnAuthSubmit" class="jrn-btn-primary" style="width:100%;">Masuk</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Input Jurnal Transfer (Sesi aktif selama modal terbuka) -->
+  <div id="jrnEntryModal" class="modal-bg" role="dialog" aria-modal="true" aria-labelledby="jrnEntryTitle" onclick="if(event.target.id==='jrnEntryModal') closeJournalEntryModal()">
+    <div class="modal-box" style="max-width:680px;">
+      <button type="button" class="modal-close" onclick="closeJournalEntryModal()" aria-label="Tutup & Akhiri Sesi">❎</button>
+      <div class="modal-scroll">
+        <div class="modal-top">
+          <div>
+            <div id="jrnEntryTitle" class="modal-nama-singkat">Input Jurnal Transfer</div>
+            <div id="jrnSessionUser" style="font-size:0.82rem;color:var(--muted);margin-top:2px;"></div>
+          </div>
+        </div>
+
+        <div class="jrn-grid">
+          <div class="jrn-field"><label for="jrnDate">Tanggal transfer</label><input id="jrnDate" type="date" required /></div>
+          <div class="jrn-field"><label for="jrnName">Nama anak</label><select id="jrnName" required></select></div>
+          <div class="jrn-field"><label for="jrnTotal">Jumlah transfer (Rp)</label><input id="jrnTotal" type="number" min="1" step="1" inputmode="numeric" oninput="jrnUpdateSum()" required /></div>
+          <div class="jrn-field"><label for="jrnRef">Kode / referensi transfer (opsional)</label><input id="jrnRef" type="text" placeholder="Contoh: TRF-1206" /></div>
+        </div>
+
+        <div class="jrn-alloc-head">
+          <strong style="font-size:0.9rem;">Rincian alokasi</strong>
+          <button type="button" class="jrn-btn-secondary" onclick="jrnAddAllocation()">+ Tambah alokasi</button>
+        </div>
+        <div id="jrnAllocations"></div>
+        <div class="jrn-sum" id="jrnSum">Total alokasi: Rp0</div>
+        <div class="jrn-hint">Jumlah seluruh alokasi harus sama dengan jumlah transfer. Menutup jendela ini otomatis mengakhiri sesi.</div>
+
+        <div class="jrn-footer">
+          <div id="jrnStatus" class="jrn-status" role="status"></div>
+          <button type="button" class="jrn-btn-primary" id="jrnSubmit" onclick="jrnSubmitEntry()">Posting jurnal</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
   let helpInfoData = null;
+  let jrnSessionToken = '';
+  let jrnOptions = { members: [], events: [], months: [] };
 
   function helpRender() {
     if (!helpInfoData) {
@@ -112,7 +249,7 @@
       <div class="info-row"><span>Lingkungan</span><span>${esc(info.env || '-')}</span></div>
       <div class="info-row"><span>Data Fee Coach</span><span>${esc(fc)}</span></div>
       <div class="info-row"><span>Data Events</span><span>${esc(ev)}</span></div>
-      <div class="info-row"><span>Author</span><span>Claude Nitto &amp; Gemini Totok</span></div>`;
+      <div class="info-row"><span>Author</span><span>Claude Nitto & Gemini Totok</span></div>`;
   }
 
   function helpWarnings() {
@@ -123,4 +260,249 @@
       ? '<div class="sub-heading">Data perlu dicek (' + w.length + ')</div>' + w.map(x => '<div class="warn-item">' + esc(x) + '</div>').join('')
       : '';
   }
+
+  /* ================= KREDENSIAL & SESI JURNAL ENTRY ================= */
+
+  function openJournalAuthModal() {
+    // Pastikan setiap klik gear selalu memulai verifikasi baru dan membersihkan sesi lama
+    if (jrnSessionToken) {
+      google.script.run.closeJournalSession(jrnSessionToken);
+      jrnSessionToken = '';
+    }
+    document.getElementById('jrnAuthUser').value = '';
+    document.getElementById('jrnAuthPass').value = '';
+    const st = document.getElementById('jrnAuthStatus');
+    st.textContent = '';
+    st.className = 'jrn-status';
+    const btn = document.getElementById('jrnAuthSubmit');
+    btn.disabled = false;
+    btn.textContent = 'Masuk';
+
+    document.getElementById('jrnAuthModal').classList.add('open');
+    document.body.classList.add('modal-open');
+    setTimeout(() => document.getElementById('jrnAuthUser').focus(), 50);
+  }
+
+  function closeJournalAuthModal() {
+    document.getElementById('jrnAuthModal').classList.remove('open');
+    document.getElementById('jrnAuthUser').value = '';
+    document.getElementById('jrnAuthPass').value = '';
+    if (!document.getElementById('jrnEntryModal').classList.contains('open')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  function submitJournalAuth(e) {
+    e.preventDefault();
+    const user = document.getElementById('jrnAuthUser').value.trim();
+    const pass = document.getElementById('jrnAuthPass').value;
+    const st = document.getElementById('jrnAuthStatus');
+    const btn = document.getElementById('jrnAuthSubmit');
+
+    st.textContent = '';
+    st.className = 'jrn-status';
+    btn.disabled = true;
+    btn.textContent = 'Memeriksa...';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.textContent = 'Masuk';
+        closeJournalAuthModal();
+        startJournalEntrySession(res);
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.textContent = 'Masuk';
+        st.textContent = err && err.message ? err.message : String(err);
+        st.className = 'jrn-status err';
+      })
+      .verifyJournalCredential(user, pass);
+  }
+
+  function startJournalEntrySession(authRes) {
+    jrnSessionToken = authRes.token;
+    jrnOptions = authRes.options || { members: [], events: [], months: [] };
+
+    document.getElementById('jrnSessionUser').textContent = 'Sesi aktif: ' + esc(authRes.user);
+    const sel = document.getElementById('jrnName');
+    sel.innerHTML = '<option value="">Pilih nama anak</option>';
+    jrnOptions.members.forEach(m => {
+      const op = document.createElement('option');
+      op.value = m.name;
+      op.textContent = m.fullName && m.fullName !== m.name ? m.name + ' — ' + m.fullName : m.name;
+      sel.appendChild(op);
+    });
+
+    document.getElementById('jrnDate').value = '';
+    document.getElementById('jrnTotal').value = '';
+    document.getElementById('jrnRef').value = '';
+    document.getElementById('jrnAllocations').innerHTML = '';
+    const st = document.getElementById('jrnStatus');
+    st.textContent = '';
+    st.className = 'jrn-status';
+
+    jrnAddAllocation();
+    jrnUpdateSum();
+
+    document.getElementById('jrnEntryModal').classList.add('open');
+    document.body.classList.add('modal-open');
+  }
+
+  function closeJournalEntryModal() {
+    const modal = document.getElementById('jrnEntryModal');
+    if (!modal || !modal.classList.contains('open')) return;
+    modal.classList.remove('open');
+    document.body.classList.remove('modal-open');
+
+    // Akhiri sesi edit segera setelah modal ditutup
+    if (jrnSessionToken) {
+      const tok = jrnSessionToken;
+      jrnSessionToken = '';
+      google.script.run.closeJournalSession(tok);
+    }
+  }
+
+  function jrnAddAllocation() {
+    const box = document.createElement('div');
+    box.className = 'jrn-alloc';
+    box.innerHTML = `
+      <div class="jrn-alloc-grid">
+        <div class="jrn-field" style="margin:0;"><label>Untuk</label><select class="jrn-type" onchange="jrnTypeChanged(this)"><option value="FEECOACH">Fee Coach</option><option value="EVENT">Event</option></select></div>
+        <div class="jrn-field" style="margin:0;"><label>Nominal (Rp)</label><input class="jrn-amount" type="number" min="1" step="1" inputmode="numeric" oninput="jrnUpdateSum()" required /></div>
+        <div class="jrn-field jrn-detail" style="margin:0;"></div>
+        <button class="jrn-btn-remove" type="button" onclick="jrnRemoveAllocation(this)">Hapus</button>
+      </div>`;
+    document.getElementById('jrnAllocations').appendChild(box);
+    jrnTypeChanged(box.querySelector('.jrn-type'));
+    jrnUpdateSum();
+  }
+
+  function jrnTypeChanged(select) {
+    const detail = select.closest('.jrn-alloc').querySelector('.jrn-detail');
+    detail.innerHTML = '';
+    const label = document.createElement('label');
+    const input = document.createElement('select');
+    input.className = select.value === 'EVENT' ? 'jrn-event-code' : 'jrn-month';
+    if (select.value === 'EVENT') {
+      label.textContent = 'Kode event';
+      input.innerHTML = '<option value="">Pilih event aktif</option>';
+      jrnOptions.events.forEach(ev => {
+        const op = document.createElement('option');
+        op.value = ev.code;
+        op.textContent = ev.code + ' — ' + ev.name;
+        input.appendChild(op);
+      });
+    } else {
+      label.textContent = 'Bulan';
+      input.innerHTML = '<option value="">Pilih bulan</option>';
+      jrnOptions.months.forEach(m => {
+        const op = document.createElement('option');
+        op.value = m;
+        op.textContent = m;
+        input.appendChild(op);
+      });
+    }
+    detail.append(label, input);
+  }
+
+  function jrnRemoveAllocation(button) {
+    const all = document.querySelectorAll('#jrnAllocations .jrn-alloc');
+    const st = document.getElementById('jrnStatus');
+    if (all.length <= 1) {
+      st.textContent = 'Minimal harus ada satu alokasi.';
+      st.className = 'jrn-status err';
+      return;
+    }
+    button.closest('.jrn-alloc').remove();
+    jrnUpdateSum();
+  }
+
+  function jrnUpdateSum() {
+    const sum = Array.from(document.querySelectorAll('#jrnAllocations .jrn-amount'))
+      .reduce((v, el) => v + (Number(el.value) || 0), 0);
+    const total = Number(document.getElementById('jrnTotal').value) || 0;
+    const sumEl = document.getElementById('jrnSum');
+    sumEl.textContent = 'Total alokasi: Rp' + sum.toLocaleString('id-ID');
+    sumEl.style.color = (sum > 0 && sum === total) ? 'var(--lunas-text)' : 'var(--kurang-text)';
+  }
+
+  function jrnSubmitEntry() {
+    const st = document.getElementById('jrnStatus');
+    st.textContent = '';
+    st.className = 'jrn-status';
+
+    if (!jrnSessionToken) {
+      st.textContent = 'Sesi berakhir. Tutup jendela ini dan login ulang lewat ikon gear.';
+      st.className = 'jrn-status err';
+      return;
+    }
+
+    const total = Number(document.getElementById('jrnTotal').value);
+    const allocations = Array.from(document.querySelectorAll('#jrnAllocations .jrn-alloc')).map(box => ({
+      type: box.querySelector('.jrn-type').value,
+      amount: Number(box.querySelector('.jrn-amount').value),
+      month: box.querySelector('.jrn-month')?.value || '',
+      eventCode: box.querySelector('.jrn-event-code')?.value || ''
+    }));
+    const sum = allocations.reduce((v, a) => v + a.amount, 0);
+
+    if (!document.getElementById('jrnDate').value || !document.getElementById('jrnName').value || !total) {
+      st.textContent = 'Lengkapi tanggal, nama anak, dan jumlah transfer.';
+      st.className = 'jrn-status err';
+      return;
+    }
+    if (sum !== total) {
+      st.textContent = 'Total alokasi harus sama dengan jumlah transfer.';
+      st.className = 'jrn-status err';
+      return;
+    }
+    if (allocations.some(a => !a.amount || (a.type === 'FEECOACH' && !a.month) || (a.type === 'EVENT' && !a.eventCode))) {
+      st.textContent = 'Lengkapi nominal dan rincian setiap alokasi.';
+      st.className = 'jrn-status err';
+      return;
+    }
+
+    const btn = document.getElementById('jrnSubmit');
+    btn.disabled = true;
+    btn.textContent = 'Memposting…';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        st.textContent = res.message + ' (' + res.rows + ' baris)';
+        st.className = 'jrn-status ok';
+        document.getElementById('jrnDate').value = '';
+        document.getElementById('jrnTotal').value = '';
+        document.getElementById('jrnRef').value = '';
+        document.getElementById('jrnAllocations').innerHTML = '';
+        jrnAddAllocation();
+        jrnUpdateSum();
+        btn.disabled = false;
+        btn.textContent = 'Posting jurnal';
+
+        // Segarkan cache data dashboard di latar belakang agar tampilan langsung up-to-date
+        if (typeof loadData === 'function') loadData();
+        if (typeof evLoad === 'function') evLoad(true);
+      })
+      .withFailureHandler(err => {
+        st.textContent = err && err.message ? err.message : String(err);
+        st.className = 'jrn-status err';
+        btn.disabled = false;
+        btn.textContent = 'Posting jurnal';
+      })
+      .submitJournalEntry({
+        sessionToken: jrnSessionToken,
+        date: document.getElementById('jrnDate').value,
+        name: document.getElementById('jrnName').value,
+        total: total,
+        reference: document.getElementById('jrnRef').value,
+        allocations: allocations
+      });
+  }
+
+  window.addEventListener('beforeunload', function () {
+    if (jrnSessionToken) {
+      google.script.run.closeJournalSession(jrnSessionToken);
+    }
+  });
 </script>

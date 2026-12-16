@@ -1,15 +1,124 @@
 /**
- * Dialog input transfer dan posting ke Jurnal Fee Coach / Jurnal_Iuran.
- * Fee Coach: nominal transfer disimpan di TF-IN. Events: CASHIN menyimpan
- * semua setoran masuk dan TRX harus berisi kode event.
+ * ============================================================================
+ *  COMET ADMINISTRATOR — SPLIT TRANSFER JOURNAL ENTRY & WEB APP AUTH
+ *  Nama File : JournalEntry.js (dikonversi menjadi JournalEntry.gs saat clasp push)
+ *  Version   : 1.4.1
+ *  Author    : Claude Nittoprima & Gemini Totok
+ *  Purpose   : Menyediakan opsi dropdown anggota & event aktif, autentikasi
+ *              kredensial per sesi modal dari named range 'rng_credential'
+ *              (sheet 'Helper'), serta memproses transaksi transfer gabungan
+ *              ke sheet 'Jurnal' dan/atau 'EVENTS' secara atomik.
+ *  CHANGELOG
+ *  v1.4.1 - Input jurnal web app memakai autentikasi kredensial dan token sesi;
+ *           semua posting jurnal mewajibkan sesi valid.
+ * ============================================================================
  */
 const JOURNAL_ENTRY_CONFIG = {
   FEE_SHEET: 'Jurnal',
   FEE_HEADER_ROW: 4,
   EVENTS_SHEET: 'EVENTS',
   EVENTS_FALLBACK_HEADER_ROW: 3,
+  HELPER_SHEET: 'Helper',
+  CREDENTIAL_RANGE: 'rng_credential',
+  SESSION_TTL_SEC: 1800, // 30 menit maksimal per sesi modal terbuka
   MONTHS: ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGT', 'SEP', 'OKT', 'NOV', 'DES']
 };
+
+/**
+ * Memverifikasi USER & PASSWORD terhadap named range 'rng_credential' (sheet 'Helper').
+ * Menghasilkan token sesi sekali pakai selama modal terbuka.
+ */
+function verifyJournalCredential(username, password) {
+  const userIn = String(username || '').trim().toLowerCase();
+  const passIn = String(password || '').trim();
+  if (!userIn || !passIn) {
+    throw new Error('User dan password wajib diisi.');
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let rng = null;
+  try {
+    rng = ss.getRangeByName(JOURNAL_ENTRY_CONFIG.CREDENTIAL_RANGE);
+  } catch (e) {
+    rng = null;
+  }
+
+  if (!rng) {
+    const namedRanges = ss.getNamedRanges();
+    for (let i = 0; i < namedRanges.length; i++) {
+      if (namedRanges[i].getName().toLowerCase() === JOURNAL_ENTRY_CONFIG.CREDENTIAL_RANGE.toLowerCase()) {
+        rng = namedRanges[i].getRange();
+        break;
+      }
+    }
+  }
+
+  if (!rng) {
+    throw new Error("Named range '" + JOURNAL_ENTRY_CONFIG.CREDENTIAL_RANGE + "' tidak ditemukan di sheet '" + JOURNAL_ENTRY_CONFIG.HELPER_SHEET + "'.");
+  }
+
+  const rows = rng.getDisplayValues();
+  if (!rows || rows.length < 2) {
+    throw new Error('Data kredensial kosong.');
+  }
+
+  const header = rows[0].map(h => String(h || '').trim().toUpperCase());
+  let cUser = header.indexOf('USER');
+  let cPass = header.indexOf('PASSWORD');
+  if (cUser === -1) cUser = 0;
+  if (cPass === -1) cPass = 1;
+
+  let authenticatedUser = '';
+  for (let r = 1; r < rows.length; r++) {
+    const rowUser = String(rows[r][cUser] || '').trim();
+    const rowPass = String(rows[r][cPass] || '').trim();
+    if (!rowUser) continue;
+    if (rowUser.toLowerCase() === userIn && rowPass === passIn) {
+      authenticatedUser = rowUser;
+      break;
+    }
+  }
+
+  if (!authenticatedUser) {
+    throw new Error('User atau password tidak sesuai.');
+  }
+
+  const options = getJournalEntryOptions();
+  const token = Utilities.getUuid();
+  const cache = CacheService.getScriptCache();
+  cache.put('JRN_SESS_' + token, authenticatedUser, JOURNAL_ENTRY_CONFIG.SESSION_TTL_SEC);
+
+  return {
+    ok: true,
+    token: token,
+    user: authenticatedUser,
+    options: options
+  };
+}
+
+/** Menghanguskan sesi segera setelah modal ditutup oleh user. */
+function closeJournalSession(token) {
+  const clean = String(token || '').trim();
+  if (clean) {
+    CacheService.getScriptCache().remove('JRN_SESS_' + clean);
+  }
+  return { ok: true };
+}
+
+function validateJournalSessionToken_(token) {
+  const clean = String(token || '').trim();
+  if (!clean) {
+    throw new Error('Sesi tidak valid atau sudah berakhir. Silakan masukkan kredensial kembali.');
+  }
+  const cache = CacheService.getScriptCache();
+  const user = cache.get('JRN_SESS_' + clean);
+  if (!user) {
+    throw new Error('Sesi input jurnal telah kedaluwarsa atau ditutup. Silakan masukkan kredensial kembali.');
+  }
+  // Perpanjang TTL selama modal masih aktif dipakai
+  cache.put('JRN_SESS_' + clean, user, JOURNAL_ENTRY_CONFIG.SESSION_TTL_SEC);
+  return user;
+}
 
 function getJournalEntryOptions() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -23,6 +132,9 @@ function getJournalEntryOptions() {
 }
 
 function submitJournalEntry(payload) {
+  if (!payload || typeof payload !== 'object') throw new Error('Data input tidak valid.');
+  validateJournalSessionToken_(payload.sessionToken);
+
   const lock = LockService.getDocumentLock();
   lock.waitLock(30000);
   try {

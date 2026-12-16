@@ -3,7 +3,7 @@
   ============================================================================
    STATUS PEMBAYARAN FEE COACH - Cheerleader Team SMPN 17 Surabaya
    File  : Index.html (frontend utama, dilayani oleh code.gs)
-   Versi : 1.4.0
+   Versi : 1.4.1
    Author:  Claude Nittoprima & Gemini Totok
   ============================================================================
    TEMA
@@ -12,6 +12,7 @@
    Angka: Varela Round.
 
    CHANGELOG
+   v1.4.1 - Modal input jurnal ditutup saat pindah tab atau menekan Escape.
    v1.4.0 - Halaman upload foto profil anggota Active via kamera/galeri 128x128.
           - Tautan Help membuka URL /exec?page=avatar secara absolut.
           - Dukungan authorization Drive untuk menyimpan avatar ke folder CometAvatars.
@@ -993,9 +994,11 @@
       const target = (tabName === 'events' || tabName === 'help') ? tabName : 'feecoach';
       activeTab = target;
 
-      closeModal();
-      closeAvatarPreview();
-      if (typeof evClose === 'function') evClose();
+closeModal();
+closeAvatarPreview();
+if (typeof evClose === 'function') evClose();
+if (typeof closeJournalAuthModal === 'function') closeJournalAuthModal();
+if (typeof closeJournalEntryModal === 'function') closeJournalEntryModal();
 
       const viewMap = { feecoach: 'view-feecoach', events: 'view-events', help: 'view-help' };
       Object.keys(viewMap).forEach(k => {
@@ -1026,8 +1029,11 @@
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape') return;
       closeModal();
-      closeAvatarPreview();
-      if (typeof evClose === 'function') evClose();
+closeAvatarPreview();
+if (typeof evClose === 'function') evClose();
+if (typeof closeJournalAuthModal === 'function') closeJournalAuthModal();
+if (typeof closeJournalEntryModal === 'function') closeJournalEntryModal();
+
     });
 
     // Tombol Muat Ulang melayang: bisa digeser (di atas navbar), klik singkat = muat ulang tab aktif
@@ -1104,3 +1110,4 @@
   </script>
 </body>
 </html>
+
