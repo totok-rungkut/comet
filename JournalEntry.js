@@ -2,13 +2,14 @@
  * ============================================================================
  *  COMET ADMINISTRATOR — SPLIT TRANSFER JOURNAL ENTRY & WEB APP AUTH
  *  Nama File : JournalEntry.js (dikonversi menjadi JournalEntry.gs saat clasp push)
- *  Version   : 1.4.1
+ *  Version   : 1.5.0
  *  Author    : Claude Nittoprima & Gemini Totok
  *  Purpose   : Menyediakan opsi dropdown anggota & event aktif, autentikasi
  *              kredensial per sesi modal dari named range 'rng_credential'
  *              (sheet 'Helper'), serta memproses transaksi transfer gabungan
  *              ke sheet 'Jurnal' dan/atau 'EVENTS' secara atomik.
  *  CHANGELOG
+ *  v1.5.0 - SSOT dan kontrak autentikasi entry jurnal web app dijadikan kanonis.
  *  v1.4.1 - Input jurnal web app memakai autentikasi kredensial dan token sesi;
  *           semua posting jurnal mewajibkan sesi valid.
  * ============================================================================

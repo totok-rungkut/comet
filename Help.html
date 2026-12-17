@@ -2,13 +2,17 @@
   ============================================================================
    CONFIG / HELP - Cheerleader Team SMPN 17 Surabaya
    File  : Help.html (partial view, di-include oleh Index.html)
-   Versi : 1.2.0
+   Versi : 1.5.0
    Author: Claude Nittoprima & Gemini Totok
   ============================================================================
    Papan Informasi dibaca dari named range opsional 'Info_Tim' (2 kolom: LABEL | ISI),
    sehingga rekening, jadwal, dan kontak bisa diedit di sheet tanpa deploy ulang.
 
    CHANGELOG
+   v1.5.0 - Menjadikan alur entry jurnal web app sebagai fitur rilis utama;
+            respons sesi divalidasi dan error inisialisasi ditampilkan.
+   v1.2.1 - Tampilkan error bila kredensial valid tetapi inisialisasi form jurnal
+            gagal; validasi response sesi sebelum membuka form.
    v1.2.0 - Menambahkan akses input jurnal transfer dari ikon gear, verifikasi
             kredensial, sesi input selama modal terbuka, dan alokasi ke Fee Coach
             maupun Events.
@@ -308,8 +312,20 @@
       .withSuccessHandler(res => {
         btn.disabled = false;
         btn.textContent = 'Masuk';
-        closeJournalAuthModal();
-        startJournalEntrySession(res);
+        try {
+          startJournalEntrySession(res);
+          closeJournalAuthModal();
+        } catch (err) {
+          const entryModal = document.getElementById('jrnEntryModal');
+          entryModal.classList.remove('open');
+          document.body.classList.add('modal-open');
+          if (res && res.token) {
+            google.script.run.closeJournalSession(res.token);
+          }
+          jrnSessionToken = '';
+          st.textContent = 'Kredensial diterima, tetapi form jurnal gagal dibuka: ' + (err && err.message ? err.message : String(err));
+          st.className = 'jrn-status err';
+        }
       })
       .withFailureHandler(err => {
         btn.disabled = false;
@@ -321,8 +337,16 @@
   }
 
   function startJournalEntrySession(authRes) {
+    if (!authRes || !authRes.token) {
+      throw new Error('Token sesi tidak diterima dari server.');
+    }
+    if (!authRes.options || !Array.isArray(authRes.options.members) ||
+        !Array.isArray(authRes.options.events) || !Array.isArray(authRes.options.months)) {
+      throw new Error('Data anggota, event, atau bulan tidak lengkap dari server.');
+    }
+
     jrnSessionToken = authRes.token;
-    jrnOptions = authRes.options || { members: [], events: [], months: [] };
+    jrnOptions = authRes.options;
 
     document.getElementById('jrnSessionUser').textContent = 'Sesi aktif: ' + esc(authRes.user);
     const sel = document.getElementById('jrnName');

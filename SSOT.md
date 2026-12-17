@@ -85,7 +85,7 @@ Named range opsional `Info_Tim` berisi dua kolom `LABEL | ISI`. Isinya ditampilk
 
 ### Kredensial input jurnal
 
-Named range `rng_credential` pada sheet `Helper` berisi baris header `USER | PASSWORD` dan satu baris untuk tiap pengguna yang diizinkan. Kredensial diverifikasi server sebelum token sesi dibuat; password tidak dikirim kembali ke browser. Lindungi sheet/range tersebut dari akses dan pengeditan yang tidak berwenang.
+Named range `rng_credential` harus menunjuk ke `Helper!I1:J3` (atau range dengan struktur ekuivalen) dan berisi baris header `USER | PASSWORD` serta satu baris untuk tiap pengguna yang diizinkan. Backend membaca range tersebut dari spreadsheet aktif melalui `getRangeByName('rng_credential')`; bila named range tidak ditemukan, backend mencari named range yang namanya cocok tanpa membedakan kapitalisasi. Baris pertama diperlakukan sebagai header; username dibandingkan tanpa membedakan kapitalisasi, sedangkan password dibandingkan persis setelah trim. Kredensial diverifikasi server sebelum token sesi dibuat; password tidak dikirim kembali ke browser. Lindungi sheet/range tersebut dari akses dan pengeditan yang tidak berwenang.
 
 ## 5. Aturan bisnis dan UI
 
@@ -111,6 +111,11 @@ Input jurnal tersedia dari ikon gear pada kartu **Informasi sistem** di tab Conf
 
 Dialog spreadsheet **Comet Administrator -> Input Jurnal Transfer** tetap tersedia sebagai jalur alternatif dan memakai autentikasi/token yang sama. Pengguna tidak perlu membuka UI spreadsheet untuk entry dari web app.
 
+- `verifyJournalCredential(username, password)` memvalidasi kredensial dan mengembalikan `{ ok, token, user, options }`.
+- `closeJournalSession(token)` menghapus token dari Script Cache saat modal ditutup atau halaman ditinggalkan.
+- `validateJournalSessionToken_(token)` membaca token dari Script Cache; token kosong/tidak ada ditolak, dan TTL diperpanjang saat posting.
+- Callback sukses web app memvalidasi bahwa `token` serta `options.members/events/months` tersedia sebelum membuka dialog entry. Bila inisialisasi gagal, token dibersihkan dan error ditampilkan di dialog kredensial.
+
 - Form mengambil pilihan anggota dan kegiatan aktif dari backend. Tiap transfer dapat dialokasikan ke satu atau lebih bulan Fee Coach/kode Events.
 - Server memvalidasi tanggal kalender, anggota, kegiatan aktif, bulan, nominal bulat positif, dan jumlah alokasi harus tepat sama dengan total transfer.
 - Fee Coach menulis nominal ke `TF-IN`, mengisi `TRX` dengan referensi opsional, serta bulan/tahun. Events menulis nominal ke `CASHIN` dan `TRX` dengan kode kegiatan.
@@ -125,7 +130,7 @@ Dialog spreadsheet **Comet Administrator -> Input Jurnal Transfer** tetap tersed
 - Backend memverifikasi anggota masih Active, MIME data URL JPEG, ukuran maksimum 300 KB, dan dimensi JPEG tepat 128 x 128 dengan membaca header. Penggantian file menggunakan ScriptLock.
 - `uploadMemberAvatar` tidak mensyaratkan login; ini disengaja. Siapa pun dapat mengganti avatar anggota Active mana pun. Fungsi berjalan dengan otorisasi Drive pemilik deployment.
 - Jalankan `authorizeAvatarDriveAccess()` sekali dari editor Apps Script bila otorisasi Drive belum diberikan. Fungsi membuat lalu membuang file probe di folder avatar untuk memicu scope tulis.
-- Web app saat ini `ANYONE_ANONYMOUS`, `USER_DEPLOYING`. Fungsi `submitJournalEntry` juga tidak memiliki pemeriksaan peran di backend; ia memvalidasi isi, tetapi jangan menganggap pemanggilan HTML Service publik hanya dapat dilakukan pengguna spreadsheet. Perubahan akses ke fungsi mutasi perlu dibahas dan diamankan terpisah.
+- Web app saat ini `ANYONE_ANONYMOUS`, `USER_DEPLOYING`. `submitJournalEntry` mewajibkan token sesi yang diterbitkan oleh `verifyJournalCredential`; token divalidasi di backend sebelum lock dan penulisan sheet. Fungsi ini tetap tidak memeriksa peran Google account, jadi keamanan mutasi bergantung pada kredensial named range dan kerahasiaan token.
 
 ## 8. API backend saat ini
 
@@ -134,6 +139,7 @@ Fungsi publik HTML Service yang dipakai UI:
 - `getFeeCoachDashboardData()`
 - `getEventsDashboardData()`
 - `getAppInfo()`
+- `verifyJournalCredential(username, password)` / `closeJournalSession(token)`
 - `getJournalEntryOptions()` / `submitJournalEntry(payload)`
 - `getActiveMembersForAvatar()` / `uploadMemberAvatar(payload)`
 
@@ -141,7 +147,7 @@ Endpoint `?api=1` mendukung `type=feecoach`, `events`, `info`, dan `all`. Upload
 
 ## 9. Konfigurasi, versi, dan perilaku deployment
 
-Nilai versi source saat ini: aplikasi/Fee Coach `1.4.1` (`APP_VERSION`), Journal Entry `1.4.1`, Help `1.2.0`, Events `1.0.2` (`EVENTS_VERSION`), Avatar upload `1.0.0`. Versi Events UI di komentar HTML dapat tertinggal; konstanta backend dan perilaku kode adalah rujukan implementasi.
+Nilai versi source saat ini: aplikasi/Fee Coach `1.5.0` (`APP_VERSION`), Journal Entry `1.5.0`, Help `1.5.0`, Journal Entry dialog `1.5.0`, Events `1.0.2` (`EVENTS_VERSION`), Avatar upload `1.0.0`. Versi Events UI di komentar HTML dapat tertinggal; konstanta backend dan perilaku kode adalah rujukan implementasi.
 
 `appsscript.json`: runtime V8, timezone `Asia/Bangkok`, scopes Drive, Spreadsheet current-only, dan container UI. `.claspignore` mengirim `.js`, `.gs`, `.html`, dan manifest. File lokal GAS menggunakan `.js`; jangan membuat duplikat `.gs`.
 
