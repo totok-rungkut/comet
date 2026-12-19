@@ -2,7 +2,7 @@
  * ============================================================================
  *  GENERAL EVENTS (Iuran & Kegiatan) - Cheerleader Team SMPN 17 Surabaya
  *  File    : Events.gs (backend modul General Events)
- *  Versi   : 1.1.0
+ *  Versi   : 1.1.1
  *  Author:  Claude Nittoprima & Gemini Totok
  * ============================================================================
  *
@@ -50,7 +50,7 @@
  *  Jalankan debugEventsSummary() di editor Apps Script, lalu lihat Executions/Logs.
  *
  *  CHANGELOG
- *  v1.1.0 - Penyesuaian struktur tabel Jurnal_Iuran (EVENTS!J3:S, 10 kolom):
+ *  v1.1.1 - Penyesuaian struktur tabel Jurnal_Iuran (EVENTS!J3:S, 10 kolom):
  *           TGL | NAMA | KODE | DESCRIPTION | TRX_ID | CASHIN | CASHOUT | Saldo | REC | Keterangan.
  *           * readJurnalIuran_: kode event dibaca dari header KODE (alias lama TRX tetap
  *             diterima agar data lama kompatibel). Header TRX_ID kini kode transaksi
@@ -78,7 +78,7 @@
  * ============================================================================
  */
 
-const EVENTS_VERSION = '1.1.0';
+const EVENTS_VERSION = '1.1.1';
 var EVENTS_SOURCES_ = {};
 
 const EVENTS_CONFIG = {
