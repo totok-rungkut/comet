@@ -2,7 +2,7 @@
  * ============================================================================
  *  STATUS PEMBAYARAN FEE COACH - Cheerleader Team SMPN 17 Surabaya
  *  File    : Code.gs (backend Google Apps Script)
- *  Versi   : 1.5.1
+ *  Versi   : 1.5.5
  *  Author:  Claude Nittoprima & Gemini Totok
  * ============================================================================
  *
@@ -37,6 +37,7 @@
  *  - Jika ada setoran di bulan n/a, tagihan dianggap 0 sehingga muncul sebagai Lebih.
  *
  *  CHANGELOG
+ *  v1.5.5 - minor update done, .... dst.
  *  v1.5.1 - Menampilkan versi modul Journal pada informasi sistem.
  *  v1.5.0 - Entry jurnal web app berbasis kredensial dengan token sesi;
  *           SSOT diperbarui untuk kontrak autentikasi dan alur posting.
@@ -67,7 +68,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.5.5';
 
 const CONFIG = {
   SHEET_JURNAL: 'Jurnal',
