@@ -2,13 +2,16 @@
   ============================================================================
    CONFIG / HELP - Cheerleader Team SMPN 17 Surabaya
    File  : Help.html (partial view, di-include oleh Index.html)
-   Versi : 1.5.0
+   Versi : 1.5.5
    Author: Claude Nittoprima & Gemini Totok
   ============================================================================
    Papan Informasi dibaca dari named range opsional 'Info_Tim' (2 kolom: LABEL | ISI),
    sehingga rekening, jadwal, dan kontak bisa diedit di sheet tanpa deploy ulang.
 
    CHANGELOG
+   v1.5.5 - minor update done, .... dst.
+   v1.5.1 - Menampilkan versi modul Journal dan memperjelas selisih alokasi
+            pada form jurnal.
    v1.5.0 - Menjadikan alur entry jurnal web app sebagai fitur rilis utama;
             respons sesi divalidasi dan error inisialisasi ditampilkan.
    v1.2.1 - Tampilkan error bila kredensial valid tetapi inisialisasi form jurnal
@@ -78,7 +81,7 @@
     background: var(--chip-bg); border: 1px solid var(--line);
     border-radius: 10px; padding: 10px; margin-bottom: 8px;
   }
-  .jrn-alloc-grid { display: grid; grid-template-columns: 1.05fr 1fr 1.1fr auto; gap: 8px; align-items: end; }
+  .jrn-alloc-grid { display: grid; grid-template-columns: 1.05fr 1.1fr 1fr auto; gap: 8px; align-items: end; }
   .jrn-btn-primary, .jrn-btn-secondary, .jrn-btn-remove {
     border: 0; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer;
   }
@@ -208,8 +211,8 @@
           <button type="button" class="jrn-btn-secondary" onclick="jrnAddAllocation()">+ Tambah alokasi</button>
         </div>
         <div id="jrnAllocations"></div>
-        <div class="jrn-sum" id="jrnSum">Total alokasi: Rp0</div>
-        <div class="jrn-hint">Jumlah seluruh alokasi harus sama dengan jumlah transfer. Menutup jendela ini otomatis mengakhiri sesi.</div>
+        <div class="jrn-sum" id="jrnSum">Selisih alokasi: Rp0 (seimbang)</div>
+        <div class="jrn-hint">Selisih = total alokasi − jumlah transfer, dan harus Rp0 sebelum posting. Menutup jendela ini otomatis mengakhiri sesi.</div>
 
         <div class="jrn-footer">
           <div id="jrnStatus" class="jrn-status" role="status"></div>
@@ -250,6 +253,7 @@
     document.getElementById('helpSystem').innerHTML = `
       <div class="info-row"><span>Versi aplikasi</span><span>${esc(info.version || '-')}</span></div>
       <div class="info-row"><span>Modul Events</span><span>${esc(info.eventsVersion || '-')}</span></div>
+      <div class="info-row"><span>Modul Journal</span><span>${esc(info.journalVersion || '-')}</span></div>
       <div class="info-row"><span>Lingkungan</span><span>${esc(info.env || '-')}</span></div>
       <div class="info-row"><span>Data Fee Coach</span><span>${esc(fc)}</span></div>
       <div class="info-row"><span>Data Events</span><span>${esc(ev)}</span></div>
@@ -393,8 +397,8 @@
     box.innerHTML = `
       <div class="jrn-alloc-grid">
         <div class="jrn-field" style="margin:0;"><label>Untuk</label><select class="jrn-type" onchange="jrnTypeChanged(this)"><option value="FEECOACH">Fee Coach</option><option value="EVENT">Event</option></select></div>
-        <div class="jrn-field" style="margin:0;"><label>Nominal (Rp)</label><input class="jrn-amount" type="number" min="1" step="1" inputmode="numeric" oninput="jrnUpdateSum()" required /></div>
         <div class="jrn-field jrn-detail" style="margin:0;"></div>
+        <div class="jrn-field" style="margin:0;"><label>Nominal (Rp)</label><input class="jrn-amount" type="number" min="1" step="1" inputmode="numeric" oninput="jrnUpdateSum()" required /></div>
         <button class="jrn-btn-remove" type="button" onclick="jrnRemoveAllocation(this)">Hapus</button>
       </div>`;
     document.getElementById('jrnAllocations').appendChild(box);
@@ -442,13 +446,19 @@
     jrnUpdateSum();
   }
 
+  function jrnMoneyDelta(d) {
+    return d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + 'Rp' + Math.abs(d).toLocaleString('id-ID');
+  }
+
   function jrnUpdateSum() {
     const sum = Array.from(document.querySelectorAll('#jrnAllocations .jrn-amount'))
       .reduce((v, el) => v + (Number(el.value) || 0), 0);
     const total = Number(document.getElementById('jrnTotal').value) || 0;
+    const delta = sum - total;
     const sumEl = document.getElementById('jrnSum');
-    sumEl.textContent = 'Total alokasi: Rp' + sum.toLocaleString('id-ID');
-    sumEl.style.color = (sum > 0 && sum === total) ? 'var(--lunas-text)' : 'var(--kurang-text)';
+    sumEl.textContent = 'Selisih alokasi: ' + jrnMoneyDelta(delta) +
+      (delta === 0 ? ' (seimbang)' : delta > 0 ? ' (alokasi kelebihan)' : ' (alokasi kurang)');
+    sumEl.style.color = (total > 0 && delta === 0) ? 'var(--lunas-text)' : 'var(--kurang-text)';
   }
 
   function jrnSubmitEntry() {
@@ -477,10 +487,11 @@
       return;
     }
     if (sum !== total) {
-      st.textContent = 'Total alokasi harus sama dengan jumlah transfer.';
+      st.textContent = 'Selisih alokasi ' + jrnMoneyDelta(sum - total) + ', harus Rp0.';
       st.className = 'jrn-status err';
       return;
     }
+    
     if (allocations.some(a => !a.amount || (a.type === 'FEECOACH' && !a.month) || (a.type === 'EVENT' && !a.eventCode))) {
       st.textContent = 'Lengkapi nominal dan rincian setiap alokasi.';
       st.className = 'jrn-status err';

@@ -147,7 +147,7 @@ Endpoint `?api=1` mendukung `type=feecoach`, `events`, `info`, dan `all`. Upload
 
 ## 9. Konfigurasi, versi, dan perilaku deployment
 
-Nilai versi source saat ini: aplikasi/Fee Coach `1.5.0` (`APP_VERSION`), Journal Entry `1.5.0`, Help `1.5.0`, Journal Entry dialog `1.5.0`, Events `1.0.2` (`EVENTS_VERSION`), Avatar upload `1.0.0`. Versi Events UI di komentar HTML dapat tertinggal; konstanta backend dan perilaku kode adalah rujukan implementasi.
+Nilai versi source saat ini untuk semua modul: `1.5.5` (`APP_VERSION`, `EVENTS_VERSION`, dan `JOURNAL_VERSION` sebagai konstanta backend). Semua header modul menyertakan changelog `v1.5.5 - minor update done, .... dst.`.
 
 `appsscript.json`: runtime V8, timezone `Asia/Bangkok`, scopes Drive, Spreadsheet current-only, dan container UI. `.claspignore` mengirim `.js`, `.gs`, `.html`, dan manifest. File lokal GAS menggunakan `.js`; jangan membuat duplikat `.gs`.
 

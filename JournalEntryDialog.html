@@ -3,10 +3,13 @@
   ============================================================================
    INPUT JURNAL TRANSFER - Cheerleader Team SMPN 17 Surabaya
    File  : JournalEntryDialog.html (dialog input dari menu spreadsheet)
-   Versi : 1.5.0
+   Versi : 1.5.5
    Author: Claude Nittoprima & Gemini Totok
   ============================================================================
    CHANGELOG
+   v1.5.5 - minor update done, .... dst.
+   v1.5.1 - Urutan field alokasi: Untuk | Bulan/Event | Nominal.
+            Notifikasi "Total alokasi" diganti "Selisih alokasi" (total alokasi − jumlah transfer).
    v1.5.0 - Dialog spreadsheet memakai kontrak sesi yang sama dengan web app.
    v1.1.0 - Memerlukan kredensial jurnal sebelum membuka form dan token sesi
             untuk setiap posting.
@@ -76,9 +79,9 @@
     <button class="secondary" type="button" onclick="addAllocation()">+ Tambah alokasi</button>
   </div>
   <div id="allocations"></div>
-  <div class="sum" id="sum">Total alokasi: Rp0</div>
-  <div class="hint">Jumlah seluruh alokasi harus sama dengan jumlah transfer. Setiap alokasi akan menjadi satu baris jurnal.</div>
-  <div class="footer">
+    <div class="sum" id="sum">Selisih alokasi: Rp0 (seimbang)</div>
+    <div class="hint">Selisih = total alokasi − jumlah transfer, dan harus Rp0 sebelum posting. Setiap alokasi akan menjadi satu baris jurnal.</div>  
+    <div class="footer">
     <div id="status" role="status"></div>
     <button class="primary" id="submit" type="button" onclick="submitEntry()" disabled>Posting jurnal</button>
   </div>
@@ -87,7 +90,10 @@
   <script>
     let options = { members: [], events: [], months: [] };
     let sessionToken = '';
+    // const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
     const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    const moneyDelta = d => d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + money(Math.abs(d));
+
 
     function setStatus(message, kind) {
       const el = document.getElementById('status');
@@ -142,8 +148,8 @@
       box.innerHTML = `
         <div class="alloc-grid">
           <div class="field"><label>Untuk</label><select class="type" onchange="typeChanged(this)"><option value="FEECOACH">Fee Coach</option><option value="EVENT">Event</option></select></div>
-          <div class="field"><label>Nominal (Rp)</label><input class="amount" type="number" min="1" step="1" inputmode="numeric" oninput="updateSum()" required></div>
           <div class="field detail"></div>
+          <div class="field"><label>Nominal (Rp)</label><input class="amount" type="number" min="1" step="1" inputmode="numeric" oninput="updateSum()" required></div>
           <button class="remove" type="button" onclick="removeAllocation(this)" title="Hapus alokasi">Hapus</button>
         </div>`;
       document.getElementById('allocations').appendChild(box);
@@ -178,12 +184,18 @@
       updateSum();
     }
 
-    function updateSum() {
-      const sum = Array.from(document.querySelectorAll('.amount')).reduce((v, el) => v + (Number(el.value) || 0), 0);
-      document.getElementById('sum').textContent = 'Total alokasi: ' + money(sum);
-      const total = Number(document.getElementById('total').value) || 0;
-      document.getElementById('sum').style.color = sum === total ? '#1b8a5a' : '#9b2c2c';
-    }
+// const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+// const moneyDelta = d => d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + money(Math.abs(d));
+
+function updateSum() {
+  const sum = Array.from(document.querySelectorAll('.amount')).reduce((v, el) => v + (Number(el.value) || 0), 0);
+  const total = Number(document.getElementById('total').value) || 0;
+  const delta = sum - total;
+  const el = document.getElementById('sum');
+  el.textContent = 'Selisih alokasi: ' + moneyDelta(delta) +
+    (delta === 0 ? ' (seimbang)' : delta > 0 ? ' (alokasi kelebihan)' : ' (alokasi kurang)');
+  el.style.color = delta === 0 ? '#1b8a5a' : '#9b2c2c';
+}
 
     function submitEntry() {
       setStatus('');
@@ -198,8 +210,7 @@
       if (!document.getElementById('date').value || !document.getElementById('name').value || !total) {
         setStatus('Lengkapi tanggal, nama anak, dan jumlah transfer.', 'error'); return;
       }
-      if (sum !== total) { setStatus('Total alokasi harus sama dengan jumlah transfer.', 'error'); return; }
-      if (allocations.some(a => !a.amount || (a.type === 'FEECOACH' && !a.month) || (a.type === 'EVENT' && !a.eventCode))) {
+      if (sum !== total) { setStatus('Selisih alokasi ' + moneyDelta(sum - total) + ', harus Rp0.', 'error'); return; }      if (allocations.some(a => !a.amount || (a.type === 'FEECOACH' && !a.month) || (a.type === 'EVENT' && !a.eventCode))) {
         setStatus('Lengkapi nominal dan rincian setiap alokasi.', 'error'); return;
       }
 

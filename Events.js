@@ -2,7 +2,7 @@
  * ============================================================================
  *  GENERAL EVENTS (Iuran & Kegiatan) - Cheerleader Team SMPN 17 Surabaya
  *  File    : Events.gs (backend modul General Events)
- *  Versi   : 1.0.2
+ *  Versi   : 1.5.5
  *  Author:  Claude Nittoprima & Gemini Totok
  * ============================================================================
  *
@@ -21,7 +21,7 @@
  *                           sel bertanda (checkbox TRUE / x / v / 1) = wajib bayar.
  *                           Cocok untuk Note diskresi karena menempel di sel sumber.
  *                        b) DAFTAR (tanpa kolom nama): nama peserta tertulis di bawah header KODE.
- *  3. Jurnal_Iuran     : Tanggal | NAMA | TRX(KODE) | ... | CASHIN | CASHOUT | ... | Keterangan.
+ *  3. Jurnal_Iuran     : Tanggal | NAMA | KODE | DESCRIPTION | TRX_ID | CASHIN | CASHOUT | Saldo | REC | Keterangan
  *                        Hanya CASHIN yang dihitung (transfer juga tercatat sebagai CASHIN).
  *                        CASHOUT diabaikan. Kolom tanggal dipetakan dengan posisi
  *                        (header kolom tanggal berisi tanggal, bukan label).
@@ -50,6 +50,20 @@
  *  Jalankan debugEventsSummary() di editor Apps Script, lalu lihat Executions/Logs.
  *
  *  CHANGELOG
+ *  v1.5.5 - minor update done, .... dst.
+ *  v1.1.1 - Penyesuaian struktur tabel Jurnal_Iuran (EVENTS!J3:S, 10 kolom):
+ *           TGL | NAMA | KODE | DESCRIPTION | TRX_ID | CASHIN | CASHOUT | Saldo | REC | Keterangan.
+ *           * readJurnalIuran_: kode event dibaca dari header KODE (alias lama TRX tetap
+ *             diterima agar data lama kompatibel). Header TRX_ID kini kode transaksi
+ *             (E<yymmdd><seq>) dan tidak dipakai dashboard.
+ *           * Indeks cadangan bila header tidak terdeteksi disesuaikan: CASHIN=5, KETERANGAN=9
+ *             (sebelumnya 4 dan 8, yang kini menunjuk TRX_ID dan REC).
+ *           * Baris header ikut dilewati bila bernilai 'KODE' selain 'TRX'.
+ *           * Rentang cadangan Jurnal_Iuran diperluas dari J3:R menjadi J3:S.
+ *           Selaras dengan JournalEntry.js v1.6.0 (kode transaksi otomatis, kolom
+ *           description dan saldo terisi saat posting).
+ *           PERHATIAN: bila named range 'Jurnal_Iuran' ada di spreadsheet, perluas
+ *           ke kolom S secara manual.
  *  v1.0.2 - Fix: Table_mbrTick berbentuk matriks checkbox (DAFTAR MEMBERS!F4:M50) dibaca
  *           sebagai daftar nama, sehingga semua setoran tampil 'di luar daftar peserta'.
  *           Kini tata letak matriks dan daftar dikenali otomatis; sources memuat 'layout'.
@@ -65,7 +79,7 @@
  * ============================================================================
  */
 
-const EVENTS_VERSION = '1.0.2';
+const EVENTS_VERSION = '1.5.5';
 var EVENTS_SOURCES_ = {};
 
 const EVENTS_CONFIG = {
@@ -79,7 +93,7 @@ const EVENTS_CONFIG = {
   FALLBACK: {
     'Table_Events':  { sheet: 'EVENTS', a1: 'B3:F' },
     'Table_mbrTick': { sheet: 'DAFTAR MEMBERS', a1: 'R4:Z' },
-    'Jurnal_Iuran':  { sheet: 'EVENTS', a1: 'J3:R' }
+    'Jurnal_Iuran':  { sheet: 'EVENTS', a1: 'J3:S' }
   }
 };
 
@@ -304,15 +318,15 @@ function isMarked_(v) {
 
 function readJurnalIuran_(ss) {
   const t = getTableValues_(ss, EVENTS_CONFIG.TABLE_JURNAL, true);
-  const hdr = findHeaderRow_(t.values, [['NAMA'], ['TRX'], ['CASHIN', 'CASH-IN', 'CASH IN']]);
+  const hdr = findHeaderRow_(t.values, [['NAMA'], ['KODE', 'TRX'], ['CASHIN', 'CASH-IN', 'CASH IN']]);
 
-  let cNama = 1, cTrx = 2, cIn = 4, cKet = 8, cTgl = 0, start = 0;
+  let cNama = 1, cTrx = 2, cIn = 5, cKet = 9, cTgl = 0, start = 0;
   if (hdr) {
     cNama = colIndex_(hdr.up, ['NAMA'], 1);
-    cTrx = colIndex_(hdr.up, ['TRX'], 2);
-    cIn = colIndex_(hdr.up, ['CASHIN', 'CASH-IN', 'CASH IN'], 4);
-    cKet = colIndex_(hdr.up, ['KETERANGAN'], 8);
-    cTgl = colIndex_(hdr.up, ['TANGGAL', 'TGL'], 0);   // header tanggal berisi tanggal -> posisi 0
+    cTrx  = colIndex_(hdr.up, ['KODE', 'TRX'], 2);
+    cIn   = colIndex_(hdr.up, ['CASHIN', 'CASH-IN', 'CASH IN'], 5);
+    cKet  = colIndex_(hdr.up, ['KETERANGAN'], 9);
+    cTgl  = colIndex_(hdr.up, ['TANGGAL', 'TGL'], 0);
     start = hdr.row + 1;
   }
 
@@ -321,7 +335,7 @@ function readJurnalIuran_(ss) {
     const row = t.values[r];
     const kode = normalizeKode_(row[cTrx]);
     const namaRaw = String(row[cNama] || '').trim();
-    if (!kode || !namaRaw || kode === 'TRX') continue;
+    if (!kode || !namaRaw || kode === 'TRX' || kode === 'KODE') continue;
 
     const key = normalizeNameKey_(namaRaw);
     if (!key || isExcludedName_(key)) continue;

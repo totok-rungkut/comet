@@ -2,18 +2,30 @@
  * ============================================================================
  *  COMET ADMINISTRATOR — SPLIT TRANSFER JOURNAL ENTRY & WEB APP AUTH
  *  Nama File : JournalEntry.js (dikonversi menjadi JournalEntry.gs saat clasp push)
- *  Version   : 1.5.0
+ *  Version   : 1.5.5
  *  Author    : Claude Nittoprima & Gemini Totok
  *  Purpose   : Menyediakan opsi dropdown anggota & event aktif, autentikasi
  *              kredensial per sesi modal dari named range 'rng_credential'
  *              (sheet 'Helper'), serta memproses transaksi transfer gabungan
  *              ke sheet 'Jurnal' dan/atau 'EVENTS' secara atomik.
  *  CHANGELOG
+ *  v1.5.5 - minor update done, .... dst.
+ *  v1.5.2 - Perbaikan logika penulisan jurnal untuk menghindari kesalahan kolom.
+ *  v1.5.1 - Kode transaksi otomatis: C<yymm><seq> (Fee Coach) dan E<yymm><seq> (Events);
+ *           seq reset tiap bulan (C260318, C260401, C260402) dan dilanjutkan dari isi sheet
+ *           sehingga konsisten lintas sesi. Kode format lama diabaikan saat hitung seq.
+ *           Jurnal Events: kolom DESCRIPTION diisi dari nama biaya (Table_Events); struktur
+ *           diperluas menjadi J..S (10 kolom). Saldo dihitung otomatis (formula berantai
+ *           atau array formula SCAN di kolom Saldo).
+ *           Referensi transfer dari form kini hanya tersimpan di Keterangan.
  *  v1.5.0 - SSOT dan kontrak autentikasi entry jurnal web app dijadikan kanonis.
  *  v1.4.1 - Input jurnal web app memakai autentikasi kredensial dan token sesi;
  *           semua posting jurnal mewajibkan sesi valid.
  * ============================================================================
  */
+
+const JOURNAL_VERSION = '1.5.5';
+
 const JOURNAL_ENTRY_CONFIG = {
   FEE_SHEET: 'Jurnal',
   FEE_HEADER_ROW: 4,
@@ -158,17 +170,19 @@ function submitJournalEntry(payload) {
     try {
       targets.forEach(t => {
         const start = findFirstEmptyJournalRow_(t.sheet, t.dataStartRow, t.startCol, t.width, t.keyCols, t.rows.length);
-        t.sheet.getRange(start, t.startCol, t.rows.length, t.width).setValues(t.rows);
-        written.push({ sheet: t.sheet, start: start, rows: t.rows.length, col: t.startCol, width: t.width });
+        const skip = t.skipCol === undefined ? -1 : t.skipCol;
+        journalWriteBlock_(t.sheet, start, t.startCol, t.rows, skip, false);
+        written.push({ sheet: t.sheet, start: start, rows: t.rows.length, col: t.startCol, width: t.width, skip: skip, data: t.rows });
+        if (t.saldo) applySaldoFormula_(t, start);   // hanya untuk target yang masih pakai formula per baris
       });
     } catch (err) {
-      written.forEach(w => w.sheet.getRange(w.start, w.col, w.rows, w.width).clearContent());
-      throw err;
+      written.forEach(w => journalWriteBlock_(w.sheet, w.start, w.col, w.data, w.skip, true));      throw err;
     }
 
     return {
       ok: true,
-      message: 'Transfer berhasil diposting ke ' + targets.map(t => t.label).join(' dan ') + '.',
+      message: 'Transfer berhasil diposting ke ' + 
+      targets.map(t => t.label + ' [' + t.trxId + ']').join(' dan ') + '.',
       rows: entry.allocations.length
     };
   } finally {
@@ -205,11 +219,12 @@ function validateJournalEntry_(payload) {
       if (JOURNAL_ENTRY_CONFIG.MONTHS.indexOf(month) === -1) throw new Error('Pilih bulan untuk alokasi Fee Coach ' + (i + 1) + '.');
       return { type: type, amount: amount, month: month };
     }
-    if (type === 'EVENT') {
-      const code = String(raw.eventCode || '').trim().toUpperCase();
-      if (!eventCodes.has(code)) throw new Error('Pilih kode event aktif untuk alokasi ' + (i + 1) + '.');
-      return { type: type, amount: amount, eventCode: code };
-    }
+if (type === 'EVENT') {
+  const code = String(raw.eventCode || '').trim().toUpperCase();
+  if (!eventCodes.has(code)) throw new Error('Pilih kode event aktif untuk alokasi ' + (i + 1) + '.');
+  const ev = options.events.find(e => e.code === code);
+  return { type: type, amount: amount, eventCode: code, eventName: ev ? ev.name : code };
+}
     throw new Error('Jenis alokasi ' + (i + 1) + ' tidak valid.');
   });
 
@@ -261,64 +276,74 @@ function prepareFeeJournalRows_(ss, entry, allocations) {
   const headers = sheet.getRange(headerRow, 1, 1, lastCol).getDisplayValues()[0];
   const cols = journalColumnMap_(headers, {
     date: ['TANGGAL', 'TGL'], trx: ['TRX'], name: ['NAMA'], month: ['BULAN'], year: ['TAHUN'],
-    cashIn: ['CASHIN', 'CASH IN'], tfIn: ['TFIN', 'TF IN'], note: ['KETERANGAN']
+    cashIn: ['CASHIN', 'CASH IN'], tfIn: ['TFIN', 'TF IN'], tfOut: ['TFOUT', 'TF OUT'],
+    saldo: ['SALDO'], note: ['KETERANGAN']
   });
-  ['date', 'trx', 'name', 'month', 'year', 'tfIn', 'note'].forEach(k => {
+  ['date', 'trx', 'name', 'month', 'year', 'tfIn', 'saldo', 'note'].forEach(k => {
     if (cols[k] < 0) throw new Error("Kolom " + k + " tidak ditemukan pada header sheet 'Jurnal' baris " + headerRow + '.');
   });
 
+  const dataStartRow = headerRow + 1;
+  const trxId = nextJournalTrxId_(sheet, 'C', entry.dateText, dataStartRow, 1, cols.trx);
   const width = lastCol;
   const rows = allocations.map(a => {
     const row = Array(width).fill('');
     row[cols.date] = entry.date;
-    row[cols.trx] = entry.reference;
+    row[cols.trx] = trxId;
     row[cols.name] = entry.name;
     row[cols.month] = a.month;
     row[cols.year] = entry.year;
     if (cols.cashIn >= 0) row[cols.cashIn] = 0;
     row[cols.tfIn] = a.amount;
-    if (cols.note >= 0) row[cols.note] = entry.transferSummary;
+    if (cols.tfOut >= 0) row[cols.tfOut] = 0;
+    row[cols.note] = entry.transferSummary;
     return row;
   });
   return {
-    label: 'Jurnal Fee Coach', sheet: sheet, rows: rows, startCol: 1, width: width,
-    dataStartRow: headerRow + 1, keyCols: [cols.date, cols.name, cols.month, cols.year, cols.tfIn]
+    label: 'Jurnal Fee Coach', sheet: sheet, rows: rows, startCol: 1, width: width, trxId: trxId,
+    dataStartRow: dataStartRow, keyCols: [cols.date, cols.name, cols.month, cols.year, cols.tfIn],
+    saldo: { col: cols.saldo, plus: [cols.cashIn, cols.tfIn], minus: [cols.tfOut] }
   };
 }
 
 function prepareEventsJournalRows_(ss, entry, allocations) {
   const sheet = ss.getSheetByName(JOURNAL_ENTRY_CONFIG.EVENTS_SHEET);
   if (!sheet) throw new Error("Sheet 'EVENTS' tidak ditemukan untuk jurnal kegiatan.");
-  const startCol = 10; // fallback J3:R pada Events.js
-  const width = 9;
+  const startCol = 10; // J
+  const width = 10;    // J..S: TGL NAMA KODE DESCRIPTION TRX_ID CASHIN CASHOUT Saldo REC Keterangan
   const headerRow = JOURNAL_ENTRY_CONFIG.EVENTS_FALLBACK_HEADER_ROW;
   const headers = sheet.getRange(headerRow, startCol, 1, width).getDisplayValues()[0];
   const cols = journalColumnMap_(headers, {
-    date: ['TANGGAL', 'TGL'], name: ['NAMA'], trx: ['TRX'], cashIn: ['CASHIN', 'CASH IN'],
-    cashOut: ['CASHOUT', 'CASH OUT'], note: ['KETERANGAN']
+    date: ['TANGGAL', 'TGL'], name: ['NAMA'], kode: ['KODE'], desc: ['DESCRIPTION', 'DESKRIPSI'],
+    trxId: ['TRXID'], cashIn: ['CASHIN', 'CASH IN'], cashOut: ['CASHOUT', 'CASH OUT'],
+    note: ['KETERANGAN']
   });
-  // Events.js memakai J sebagai tanggal pada layout cadangan J3:R, meskipun
-  // header tanggal di sheet bisa berupa tanggal contoh, bukan kata "TANGGAL".
-  if (cols.date < 0) cols.date = 0;
-  ['name', 'trx', 'cashIn', 'note'].forEach(k => {
-    if (cols[k] < 0) throw new Error("Header jurnal kegiatan tidak memiliki kolom " + k + ' pada EVENTS!J3:R.');
+  if (cols.date < 0) cols.date = 0; // header tanggal bisa berisi tanggal contoh
+  ['name', 'kode', 'desc', 'trxId', 'cashIn', 'note'].forEach(k => {
+    if (cols[k] < 0) throw new Error("Header jurnal kegiatan tidak memiliki kolom " + k + ' pada EVENTS!J3:S.');
   });
 
+  const dataStartRow = headerRow + 1;
+  const trxId = nextJournalTrxId_(sheet, 'E', entry.dateText, dataStartRow, startCol, cols.trxId);
   const rows = allocations.map(a => {
     const row = Array(width).fill('');
     row[cols.date] = entry.date;
     row[cols.name] = entry.name;
-    row[cols.trx] = a.eventCode;
+    row[cols.kode] = a.eventCode;
+    row[cols.desc] = a.eventName;
+    row[cols.trxId] = trxId;
     row[cols.cashIn] = a.amount;
     if (cols.cashOut >= 0) row[cols.cashOut] = 0;
-    if (cols.note >= 0) row[cols.note] = entry.transferSummary;
+    row[cols.note] = entry.transferSummary;
     return row;
   });
   return {
-    label: 'Jurnal Events', sheet: sheet, rows: rows, startCol: startCol, width: width,
-    dataStartRow: headerRow + 1, keyCols: [cols.date, cols.name, cols.trx, cols.cashIn]
+    label: 'Jurnal Events', sheet: sheet, rows: rows, startCol: startCol, width: width, trxId: trxId,
+    dataStartRow: dataStartRow, keyCols: [cols.date, cols.name, cols.kode, cols.cashIn],
+    skipCol: headers.map(journalHeaderKey_).indexOf('SALDO') // kolom yang diisi rumus spill
   };
 }
+
 
 /** Cari blok kosong pertama pada area jurnal, tanpa terpengaruh isi tabel lain di sheet. */
 function findFirstEmptyJournalRow_(sheet, dataStartRow, startCol, width, keyCols, neededRows) {
@@ -341,6 +366,51 @@ function findFirstEmptyJournalRow_(sheet, dataStartRow, startCol, width, keyCols
   }
   return scanEnd + 1;
 }
+
+/**
+ * Kode transaksi: <prefix><yymm><seq 2 digit>, seq reset tiap bulan
+ * (contoh: C260318, C260401, C260402). Seq = maks seq bulan itu di sheet + 1,
+ * jadi lanjut otomatis lintas sesi. Bulan diambil dari tanggal transfer.
+ * Panggil hanya di dalam DocumentLock.
+ */
+function nextJournalTrxId_(sheet, prefix, dateText, dataStartRow, startCol, trxColIdx) {
+  const base = prefix + dateText.replace(/-/g, '').slice(2, 6); // contoh: C2603
+  const last = sheet.getLastRow();
+  let max = 0;
+  if (last >= dataStartRow) {
+    const vals = sheet.getRange(dataStartRow, startCol + trxColIdx, last - dataStartRow + 1, 1).getDisplayValues();
+    const re = new RegExp('^' + base + '(\\d{2,3})$');
+    vals.forEach(v => {
+      const m = re.exec(String(v[0] || '').trim().toUpperCase());
+      if (m) max = Math.max(max, Number(m[1]));
+    });
+  }
+  return base + String(max + 1).padStart(2, '0');
+}
+
+/** Saldo = saldo baris atas + kolom plus - kolom minus (formula R1C1 relatif). */
+function applySaldoFormula_(t, start) {
+  const rel = idx => 'N(RC[' + (idx - t.saldo.col) + '])';
+  const plus = t.saldo.plus.filter(i => i >= 0).map(i => '+' + rel(i)).join('');
+  const minus = t.saldo.minus.filter(i => i >= 0).map(i => '-' + rel(i)).join('');
+  t.sheet.getRange(start, t.startCol + t.saldo.col, t.rows.length, 1)
+    .setFormulaR1C1('=N(R[-1]C)' + plus + minus);
+}
+/** Tulis/hapus blok baris dengan melewati satu kolom (kolom array formula). */
+function journalWriteBlock_(sheet, startRow, startCol, rows, skipCol, clearOnly) {
+  const n = rows.length;
+  const segs = skipCol >= 0
+    ? [[0, skipCol], [skipCol + 1, rows[0].length]]
+    : [[0, rows[0].length]];
+  segs.forEach(function (s) {
+    const w = s[1] - s[0];
+    if (w <= 0) return;
+    const rng = sheet.getRange(startRow, startCol + s[0], n, w);
+    if (clearOnly) rng.clearContent();
+    else rng.setValues(rows.map(r => r.slice(s[0], s[1])));
+  });
+}
+
 
 function journalColumnMap_(headers, aliases) {
   const normalized = headers.map(journalHeaderKey_);

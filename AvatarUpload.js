@@ -3,7 +3,7 @@
  * ============================================================================
  *  COMET ADMINISTRATOR — PROFILE PICTURE UPLOAD & CAPTURE HANDLER
  *  Nama File : AvatarUpload.js (dikonversi menjadi AvatarUpload.gs saat clasp push)
- *  Version   : 1.0.0
+ *  Version   : 1.5.5
  *  Author    : Claudenitto & Totokgemini
  *  Purpose   : Mengambil daftar peserta berstatus Active beserta foto profil
  *              terkini untuk dropdown unggah, menerima gambar hasil crop 1:1
@@ -12,6 +12,7 @@
  *              dan menyimpan berkas baru dengan format <NAMA_SINGKAT>.jpg.
  *
  *  Changelog :
+ *  v1.5.5 - minor update done, .... dst.
  *  v1.0.0 - Rilis awal backend unggah & pembaruan foto profil anggota Active
  *           ke Google Drive dengan pembersihan otomatis file avatar lama.
  * ============================================================================
