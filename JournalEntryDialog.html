@@ -89,7 +89,10 @@
   <script>
     let options = { members: [], events: [], months: [] };
     let sessionToken = '';
+    // const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
     const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    const moneyDelta = d => d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + money(Math.abs(d));
+
 
     function setStatus(message, kind) {
       const el = document.getElementById('status');
@@ -180,8 +183,8 @@
       updateSum();
     }
 
-const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
-const moneyDelta = d => d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + money(Math.abs(d));
+// const money = n => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+// const moneyDelta = d => d === 0 ? 'Rp0' : (d > 0 ? '+' : '−') + money(Math.abs(d));
 
 function updateSum() {
   const sum = Array.from(document.querySelectorAll('.amount')).reduce((v, el) => v + (Number(el.value) || 0), 0);

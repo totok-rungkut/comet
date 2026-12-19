@@ -186,6 +186,7 @@ function getAppInfo() {
   return {
     version: APP_VERSION,
     eventsVersion: typeof EVENTS_VERSION !== 'undefined' ? EVENTS_VERSION : '-',
+    journalVersion: typeof JOURNAL_VERSION !== 'undefined' ? JOURNAL_VERSION : '-',
     env: 'GAS Web App',
     info: info
   };

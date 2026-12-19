@@ -2,13 +2,14 @@
  * ============================================================================
  *  COMET ADMINISTRATOR — SPLIT TRANSFER JOURNAL ENTRY & WEB APP AUTH
  *  Nama File : JournalEntry.js (dikonversi menjadi JournalEntry.gs saat clasp push)
- *  Version   : 1.5.1
+ *  Version   : 1.5.2
  *  Author    : Claude Nittoprima & Gemini Totok
  *  Purpose   : Menyediakan opsi dropdown anggota & event aktif, autentikasi
  *              kredensial per sesi modal dari named range 'rng_credential'
  *              (sheet 'Helper'), serta memproses transaksi transfer gabungan
  *              ke sheet 'Jurnal' dan/atau 'EVENTS' secara atomik.
  *  CHANGELOG
+ *  v1.5.2 - Perbaikan logika penulisan jurnal untuk menghindari kesalahan kolom.
  *  v1.5.1 - Kode transaksi otomatis: C<yymm><seq> (Fee Coach) dan E<yymm><seq> (Events);
  *           seq reset tiap bulan (C260318, C260401, C260402) dan dilanjutkan dari isi sheet
  *           sehingga konsisten lintas sesi. Kode format lama diabaikan saat hitung seq.
@@ -22,7 +23,7 @@
  * ============================================================================
  */
 
-const JOURNAL_VERSION = '1.5.1';
+const JOURNAL_VERSION = '1.5.2';
 
 const JOURNAL_ENTRY_CONFIG = {
   FEE_SHEET: 'Jurnal',
@@ -166,15 +167,15 @@ function submitJournalEntry(payload) {
     // Semua validasi dan pemetaan kolom selesai sebelum ada penulisan.
     const written = [];
     try {
-targets.forEach(t => {
-  const start = findFirstEmptyJournalRow_(t.sheet, t.dataStartRow, t.startCol, t.width, t.keyCols, t.rows.length);
-  t.sheet.getRange(start, t.startCol, t.rows.length, t.width).setValues(t.rows);
-  written.push({ sheet: t.sheet, start: start, rows: t.rows.length, col: t.startCol, width: t.width });
-  if (t.saldo) applySaldoFormula_(t, start);
-});
+      targets.forEach(t => {
+        const start = findFirstEmptyJournalRow_(t.sheet, t.dataStartRow, t.startCol, t.width, t.keyCols, t.rows.length);
+        const skip = t.skipCol === undefined ? -1 : t.skipCol;
+        journalWriteBlock_(t.sheet, start, t.startCol, t.rows, skip, false);
+        written.push({ sheet: t.sheet, start: start, rows: t.rows.length, col: t.startCol, width: t.width, skip: skip, data: t.rows });
+        if (t.saldo) applySaldoFormula_(t, start);   // hanya untuk target yang masih pakai formula per baris
+      });
     } catch (err) {
-      written.forEach(w => w.sheet.getRange(w.start, w.col, w.rows, w.width).clearContent());
-      throw err;
+      written.forEach(w => journalWriteBlock_(w.sheet, w.start, w.col, w.data, w.skip, true));      throw err;
     }
 
     return {
@@ -314,10 +315,10 @@ function prepareEventsJournalRows_(ss, entry, allocations) {
   const cols = journalColumnMap_(headers, {
     date: ['TANGGAL', 'TGL'], name: ['NAMA'], kode: ['KODE'], desc: ['DESCRIPTION', 'DESKRIPSI'],
     trxId: ['TRXID'], cashIn: ['CASHIN', 'CASH IN'], cashOut: ['CASHOUT', 'CASH OUT'],
-    saldo: ['SALDO'], note: ['KETERANGAN']
+    note: ['KETERANGAN']
   });
   if (cols.date < 0) cols.date = 0; // header tanggal bisa berisi tanggal contoh
-  ['name', 'kode', 'desc', 'trxId', 'cashIn', 'saldo', 'note'].forEach(k => {
+  ['name', 'kode', 'desc', 'trxId', 'cashIn', 'note'].forEach(k => {
     if (cols[k] < 0) throw new Error("Header jurnal kegiatan tidak memiliki kolom " + k + ' pada EVENTS!J3:S.');
   });
 
@@ -338,7 +339,7 @@ function prepareEventsJournalRows_(ss, entry, allocations) {
   return {
     label: 'Jurnal Events', sheet: sheet, rows: rows, startCol: startCol, width: width, trxId: trxId,
     dataStartRow: dataStartRow, keyCols: [cols.date, cols.name, cols.kode, cols.cashIn],
-    saldo: { col: cols.saldo, plus: [cols.cashIn], minus: [cols.cashOut] }
+    skipCol: headers.map(journalHeaderKey_).indexOf('SALDO') // kolom yang diisi rumus spill
   };
 }
 
@@ -394,7 +395,20 @@ function applySaldoFormula_(t, start) {
   t.sheet.getRange(start, t.startCol + t.saldo.col, t.rows.length, 1)
     .setFormulaR1C1('=N(R[-1]C)' + plus + minus);
 }
-
+/** Tulis/hapus blok baris dengan melewati satu kolom (kolom array formula). */
+function journalWriteBlock_(sheet, startRow, startCol, rows, skipCol, clearOnly) {
+  const n = rows.length;
+  const segs = skipCol >= 0
+    ? [[0, skipCol], [skipCol + 1, rows[0].length]]
+    : [[0, rows[0].length]];
+  segs.forEach(function (s) {
+    const w = s[1] - s[0];
+    if (w <= 0) return;
+    const rng = sheet.getRange(startRow, startCol + s[0], n, w);
+    if (clearOnly) rng.clearContent();
+    else rng.setValues(rows.map(r => r.slice(s[0], s[1])));
+  });
+}
 
 
 function journalColumnMap_(headers, aliases) {
